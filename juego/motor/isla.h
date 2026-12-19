@@ -1,0 +1,72 @@
+#pragma once
+#include "geo.h"
+#include "malla.h"
+namespace isla {
+struct Scene {
+    V center;
+    float extent; // negativo para mar, cielo y montes
+    Mesh mesh;
+};
+constexpr V ferris{59, 58};
+constexpr V track{-90, 90}, fountain{0, 0};
+constexpr float wheelYaw = 35 * DEG;
+constexpr V start{33.55f, 125};
+constexpr int Nstars = 24;
+constexpr array<V, Nstars> prizes{{{33.55f, 101}, {33.55f, 46}, {57, 72},       {1, 133},    {116, 109},
+                                   {165, 79},     {93.55f, 3},  {153.55f, -66}, {120, -143}, {64, -167},
+                                   {-33, -133},   {-91, -108},  {-125, -63},    {-166, 4},   {-117, 32},
+                                   {0, -66},      {-87, -28},   {13, 2},        {-30, 66},   {-65, 50},
+                                   {-129, 103},   {-94, 165},   {-166, -150},   {-46, -169}}};
+constexpr int NCHECK = 12;
+// Vueltas en sentido horario, con dos puertas por recta y una en cada curva.
+constexpr array<V, NCHECK> checks{{{-103, 50},
+                                   {-77, 50},
+                                   {-55.858f, 55.858f},
+                                   {-50, 77},
+                                   {-50, 103},
+                                   {-55.858f, 124.142f},
+                                   {-77, 130},
+                                   {-103, 130},
+                                   {-124.142f, 124.142f},
+                                   {-130, 103},
+                                   {-130, 77},
+                                   {-124.142f, 55.858f}}};
+inline float checkAngle(int i) {
+    return (2 + ((i + 1) / 3 + (i / 3))) * PI * .25f;
+}
+inline bool onCircuit(V p) {
+    return fabsf(p.x + 90) < 51.f && fabsf(p.z - 90) < 51.f;
+}
+inline V trackNormal(V p) {
+    V q = p - track;
+    V d{q.x - std::clamp(q.x, -20.f, 20.f), q.z - std::clamp(q.z, -20.f, 20.f)};
+    return d;
+}
+class Island {
+  public:
+    Town town;
+    vector<Scene> scenes;
+    void create();
+
+  private:
+    Random rng;
+    Mesh& tile(V pos, float size);
+    void streets();
+    void surroundings();
+    void circuit();
+    void block(int ix, int iz);
+    void facade(Mesh& m, V center, float w, float l, int floors, int style, int kind);
+    void home(Mesh& m, V center, float a, int style);
+    void garden(Mesh& m, V p, int type);
+    void plaza(Mesh& m);
+    void fair(Mesh& m);
+    void beach();
+    void lamp(Mesh& m, V p, float rot);
+    void tree(Mesh& m, V p, float h, int type);
+    void hedge(Mesh& m, V p, float w, float l);
+    void bench(Mesh& m, V p, float a);
+    void crossing(Mesh& m, V p, float a);
+    void tower(Mesh& m, V p);
+    void umbrella(Mesh& m, V p, Color col);
+};
+} // namespace isla
