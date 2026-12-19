@@ -1,3 +1,6 @@
 /build/
 /.firma/
 *.idsig
+*.apk
+*.mp4
+*.pdf
