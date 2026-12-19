@@ -312,6 +312,7 @@ static void soundTest() {
 }
 #include "retos.h"
 #include "modos.h"
+#include "fase2.h"
 int main() {
     Game g;
     g.init();
@@ -346,5 +347,6 @@ int main() {
     outfitTests();
     checkWardrobeGestures();
     checkModes();
+    checkPhase2();
     INFO("Todas las pruebas han pasado.");
 }

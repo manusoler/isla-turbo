@@ -140,10 +140,11 @@ void Paint::huntHud() {
             }
         }
     }
-    if (g.lap < 0 && h.noticeTime > 0) {
+    if ((g.lap < 0 || g.racing()) && h.noticeTime > 0) {
         float w = std::clamp(width(h.notice.c_str(), 31) + 63, 236.f, 604.f);
-        round(cx, s.T + 146, w, 64, 28, navy, 242);
-        text(cx, s.T + 145, h.notice.c_str(), 31, h.noticeColor, w - 39);
+        float ny = s.T + (g.racing() ? 206 : 146);
+        round(cx, ny, w, 64, 28, navy, 242);
+        text(cx, ny - 1, h.notice.c_str(), 31, h.noticeColor, w - 39);
     } else if (g.adventure() && goal.valid() && goal.kind >= 3 && !q.owned) {
         float dist = (goal.p - g.location()).len();
         if (g.walking || dist < 11) {

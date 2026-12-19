@@ -139,9 +139,9 @@ void Game::draw() {
         carModel(m, shadows, studio, a, .015f, {save.type, paint(), .275f, 0}, 0, 0);
     } else {
         carModel(m, shadows, car, yaw, carHeight,
-                 {save.type, paint(), steer * .426f, spin, brakeLamp, speed < -.15f}, roll, pitch);
+                 {save.type, paint(), steer * .426f, spin, brakeLamp, speed < -.15f}, roll, pitch + tilt);
         if (walking) {
-            m.pose = Pose{at(child, level(child))}.yaw(childYaw);
+            m.pose = Pose{at(child, level(child) + rampHeight(child))}.yaw(childYaw);
             Weapon weapon = armed() ? save.quest.equipped : Weapon::None;
             walker(m, phase, run, time, paint(), save.quest.skin, weapon, hunt.swing,
                    save.quest.complete(weapon == Weapon::Laser ? 0 : 1));
@@ -153,7 +153,7 @@ void Game::draw() {
                 float d = (t.p - location()).len();
                 if (d > 139)
                     continue;
-                carModel(m, shadows, t.p, t.yaw, .017f,
+                carModel(m, shadows, t.p, t.yaw, .017f + rampHeight(t.p),
                          {t.type, t.paint, 0, t.wheel, t.speed < t.cruise - 1.3f, false, d > 19}, 0, 0);
             }
         for (int i = 0; i < Nstars; i++) {
@@ -212,6 +212,14 @@ void Game::draw() {
             m.pose = Pose{at(ghostAt, 3.25f + .15f * sinf(time * 3.1f))}.yaw(time * 2);
             star(m, .5f);
             m.pose = {};
+        }
+        if (racing() && mode != Mode::Result) {
+            constexpr Color tones[rivalCount] = {0xff5ab0, 0x35d07f, 0xb577ff};
+            for (int i = 0; i < rivalCount; i++) {
+                auto& rival = trial.rivals[i];
+                carModel(m, shadows, rival.p, rival.yaw, .017f,
+                         {i % 2, tones[i], 0, trial.clock * 30, false, false, false}, 0, 0);
+            }
         }
         drawTrial();
         if (adventure())

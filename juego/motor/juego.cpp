@@ -137,6 +137,9 @@ void Game::reset(V p, float a) {
     child = car;
     speed = steer = spin = roll = pitch = 0;
     brakeLamp = false;
+    flying = false;
+    lift = tilt = lastAlong = 0;
+    lastRamp = -1;
     carHeight = level(car);
     lookTimer = collisionTime = reverseDelay = shake = assistTime = stuckTime = boostTime = skid = 0;
     camTilt = save.overhead ? .968f : .342f;
@@ -436,6 +439,10 @@ void Game::helpTurn() {
 void Game::drive(float dt) {
     bool gas = down(Act::Go), brake = down(Act::Brake);
     float turn = (down(Act::Right) ? 1.f : 0.f) - (down(Act::Left) ? 1.f : 0.f);
+    if (racing() && trial.rest > 0)
+        gas = brake = false, turn = 0; // Semáforo de salida.
+    if (flying)
+        gas = brake = false, turn = 0; // En el aire el coche sigue recto.
     float oldSpeed = speed;
     float limit = save.fast ? 22.5f : 13.9f;
     if (toRoad(car) > ROAD + .51f && (!onCircuit(car) || fabsf(trackNormal(car).len() - 20) > 8.22f))
@@ -452,7 +459,7 @@ void Game::drive(float dt) {
     } else if (gas) {
         reverseDelay = 0;
         speed = approach(speed, limit, dt * (speed < 0 ? 14.1f : save.fast ? 9.53f : 7.3f));
-    } else {
+    } else if (!flying) {
         reverseDelay = 0;
         // Las flechas solas sirven también para maniobrar con un único dedo.
         speed = approach(speed, turn ? 3.81f : 0.f, dt * (turn && fabsf(speed) < 3.8f ? 5.7f : 9.241f));
@@ -508,7 +515,7 @@ void Game::drive(float dt) {
     pitch = mix(pitch, std::clamp((speed - oldSpeed) * .003f / dt, -.046f, .035f), follow(6.6f, dt));
     car += fwd(yaw) * (speed * dt);
     collide(dt);
-    carHeight = mix(carHeight, level(car), follow(15, dt));
+    stunt(dt);
     skid = mix(skid, sat((fabsf(steer) * mag - 11.71f) / 7.343f + (brake && speed > 6 ? .67f : 0)),
                follow(12, dt));
     if ((skid > .24f || (toRoad(car) > 8 && mag > 7.3f && !onCircuit(car))) && rng.range() < dt * 17.f) {
@@ -550,13 +557,25 @@ void Game::rewards(float dt) {
     }
     if (lap < 0 || walking)
         return;
+    if (racing() && trial.rest > 0)
+        return;
     if (lapTime > 0 || fabsf(speed) > .1f)
         lapTime += dt;
     V target = lap < NCHECK ? checks[lap] : V{-108.1f, 50};
     V dir = fwd(lap == NCHECK ? PI * .5f : checkAngle(lap));
     // Contabilizar la puerta al pasar su arco, sin contar la aproximación.
     if (fabsf(dot(car - target, dir)) < 1.6f && fabsf(dot(car - target, dir.right())) < 8.5f) {
-        if (lap == NCHECK) {
+        if (lap == NCHECK && racing()) {
+            if (++trial.done >= raceLaps) {
+                finishTrial(true);
+            } else {
+                lap = 0;
+                gateFx = .359f;
+                sound(Effect::Ready);
+                particles(at(car, 1.863f), 30, false);
+                tell("¡Última vuelta!", 0xffdd31, 2.2f);
+            }
+        } else if (lap == NCHECK) {
             int ticks = std::max(1, int(lapTime * 100 + .5f));
             int before = medal();
             record = !save.best || ticks < save.best;
@@ -807,11 +826,32 @@ void Game::perform(Act a) {
         case Act::Daily:
             startDaily();
             return;
+        case Act::Race:
+            startRace();
+            return;
+        case Act::Taxi:
+            startTaxi();
+            return;
+        case Act::Boss:
+            if (!save.quest.owned || save.quest.rounds() < 1) {
+                hint = !save.quest.owned ? "Antes busca un arma a pie" : "Completa antes las tres misiones";
+                hintTime = 2.6f;
+                sound(Effect::Bump);
+                break;
+            }
+            startBoss();
+            return;
         case Act::Retry:
             if (outcome.kind == Event::Waves)
                 startWaves();
             else if (outcome.kind == Event::Daily)
                 startDaily();
+            else if (outcome.kind == Event::Race)
+                startRace();
+            else if (outcome.kind == Event::Taxi)
+                startTaxi();
+            else if (outcome.kind == Event::Boss)
+                startBoss();
             return;
         case Act::ReturnToRoad:
             toStreet();

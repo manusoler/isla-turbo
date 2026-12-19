@@ -188,8 +188,13 @@ static void earning() {
     loaded.init(g.save.bits(), q.bits());
     check(loaded.save.bits() == g.save.bits() && loaded.save.quest.bits() == q.bits(),
           "recuperar la aventura después de reiniciar");
-    for (int i = 0; i < outfitCount; i++)
+    // Los catorce trajes de la aventura. Rey Gelatina y Nitro se ganan en los retos.
+    for (int i = 0; i < 14; i++)
         check(loaded.unlocked(i), "faltan trajes tras recuperar la partida");
+    check(!loaded.unlocked(14) && !loaded.unlocked(15), "los trajes de los retos empiezan cerrados");
+    loaded.save.more.bossWins = 1;
+    loaded.save.more.jumps = (1 << rampCount) - 1;
+    check(loaded.unlocked(14) && loaded.unlocked(15), "trajes del jefe y de las rampas");
     // Probar la misma partida con cada traje. Las mejoras deben funcionar tras cambiar
     // de personaje a pie, incluso después de subir y volver a bajar del coche.
     tap(loaded, Act::Play);
@@ -277,6 +282,8 @@ static void outfitTests() {
     g.save.best = 2101;
     old.init(g.save.bits(), q.bits());
     check(old.save.quest.skin == 7 && old.save.quest.count == q.count, "traje clásico tras actualizar");
+    old.save.more.bossWins = 1;
+    old.save.more.jumps = (1 << rampCount) - 1;
     for (int k = 0; k < outfitCount; k++) {
         check(old.unlocked(k), "premio retroactivo");
         tap(old, Act::Wardrobe);
@@ -326,7 +333,7 @@ static void outfitTests() {
     check(parallel.prizeOutfit == 13, "segundo aviso de premio doble");
     parallel.announceOutfits(3.5f);
     check(parallel.prizeOutfit == -1, "avisos sin repetir");
-    INFO("Vestuario: 14 trajes, 320 combinaciones de guardado y actualización desde la 2.0.1 correctos.");
+    INFO("Vestuario: 16 trajes, 320 combinaciones de guardado y actualización desde la 2.0.1 correctos.");
 }
 static void checkWardrobeGestures() {
     Game g;

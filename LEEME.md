@@ -1,4 +1,4 @@
-# Isla Turbo 2.2.0
+# Isla Turbo 2.3.0
 
 Un juego de coches y aventuras en 3D para Android. Se juega con el móvil en horizontal, sin conexión, sin cuentas, sin anuncios y sin compras.
 
@@ -66,15 +66,22 @@ Pulsa **Retos** en la pantalla de inicio o en **Pausa**. Para dejar un reto, abr
 | Circuito | Gana al coche fantasma, que corre al ritmo de la siguiente medalla. Bronce: menos de 30 s. Plata: menos de 19,50 s. Oro: menos de 12,80 s. | Pintura de oro con la medalla de oro |
 | Oleadas | Defiende la plaza de la fuente a pie. Cada oleada trae más monstruos, más rápidos y más resistentes. Termina cuando se gastan los tres escudos. | Pintura arcoíris al superar 5 oleadas |
 | Reto del día | Cambia cada día: recoger 8 gemas en coche, derrotar a monstruos de un color o usar solo un arma, todo contra el reloj. | Contador de retos conseguidos |
+| Carrera | Dos vueltas al circuito contra tres rivales, con semáforo de salida. Hay que llegar el primero. | Copas de bronce, plata y oro, cada una con rivales más rápidos |
+| Taxi | Para junto al pasajero que saluda en la acera y llévalo a la bandera. Cada viaje suma tiempo, cada vez un poco menos. | Récord de pasajeros |
+| Jefe | El Rey Gelatina salta tres veces hacia ti: sal del aro rojo. Después se cansa y es el momento de atacar. | Traje **Rey Gelatina** la primera vez; luego vuelve más fuerte |
 
 - El **oro** pide el **Modo rápido** y tomar las curvas por dentro. Con el oro ganado, el fantasma corre a tu récord.
 - En las **oleadas** no hay coche donde refugiarse ni tráfico. Los escudos se recargan entre oleadas y los monstruos derrotados cuentan para las misiones. Hace falta haber encontrado un arma.
 - Cuando ya has conseguido el **reto del día**, puedes repetir otros de práctica.
+- La **copa de bronce** se gana en modo tranquilo. La de **plata** pide buena trazada o el Modo rápido, y la de **oro**, el Modo rápido y tomar las curvas por dentro. Los rivales no bloquean: al tocarlos, tu coche se desliza a un lado.
+- El **jefe** se abre al completar las tres misiones. Si te pilla al caer gastas un escudo; en cada descanso suyo recuperas uno. Perder no quita nada.
+- Hay **seis rampas naranjas** repartidas por las calles (triángulos naranjas del mapa). Crúzalas con carrerilla para saltar y coger la estrella del aire. Con las seis se gana el traje **Nitro**.
+- Tras la primera ronda aparecen **monstruos nuevos**: el verde veloz (cinta roja) huye y solo se atrapa tocándolo con el coche; el morado con hélice vuela y cae con el láser; el naranja gordo aguanta tres golpes y se parte en dos pequeños.
 - Las **misiones siguen por rondas**. Al completar las tres empieza la ronda 2, que pide tres monstruos más de cada color, y así sucesivamente. En cada ronda los monstruos del paseo corren un poco más.
 
 ## Trajes y vehículos
 
-Pulsa **Trajes** en la pantalla de inicio o **Pausa → Trajes** durante el paseo. También se puede entrar desde el garaje. Hay 14 personajes en dos grupos.
+Pulsa **Trajes** en la pantalla de inicio o **Pausa → Trajes** durante el paseo. También se puede entrar desde el garaje. Hay 16 personajes en dos grupos. Los dos últimos, Rey Gelatina y Nitro, se ganan en los retos: venciendo al jefe y saltando en las seis rampas.
 
 ![Los seis héroes de la isla en sus pedestales.](juego/guia/heroes.png)
 
@@ -86,6 +93,8 @@ Pulsa **Trajes** en la pantalla de inicio o **Pausa → Trajes** durante el pase
 | Luma, la maestra del lago | Recoge 6 estrellas. |
 | DJ Pico, el tucán mecánico | Derrota a 3 morados. |
 | [Rai, el tigre del trueno](juego/guia/rai-calle-android.png) | Derrota a 15 monstruos de cualquier color en total. |
+| Rey Gelatina, el antiguo jefe | Vence al jefe en **Retos**. |
+| Nitro, el acróbata de las rampas | Salta en las seis rampas. |
 
 Si actualizas desde la versión 2.0 o 2.0.1, los objetivos que ya habías cumplido cuentan. Todos los trajes sirven para conducir y para luchar a pie. Las mejoras de las misiones se conservan al cambiar de personaje.
 

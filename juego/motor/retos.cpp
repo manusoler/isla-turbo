@@ -4,6 +4,9 @@ namespace isla {
 namespace {
 constexpr V plazaSpot{0, 12.5f}, plazaParking{-12, 26.49f};
 constexpr const char* lowerNames[] = {"verdes", "morados", "naranjas"};
+constexpr float taxiReach = 12.5f; // Basta con parar en la calzada, junto a la acera del pasajero.
+// Carril y casilla de salida de cada rival, en metros desde el inicio de la recta.
+constexpr float rivalLane[rivalCount] = {15.5f, 24.5f, 20}, rivalGrid[rivalCount] = {2, 2, 10};
 string seconds(float t) {
     return std::to_string(int(t + .5f)) + " s";
 }
@@ -29,7 +32,7 @@ int Game::ghostTicks() const {
     return m < 3 ? medalTicks[m] : save.best;
 }
 bool Game::ghost(V& p, float& angle) const {
-    if (lap < 0)
+    if (lap < 0 || racing())
         return false;
     const float total = trackLength() + 1.9f, t0 = 1.6f, T = ghostTicks() * .01f;
     float v = total / std::max(1.f, T - t0 * .5f);
@@ -103,17 +106,12 @@ string Game::describe(const Trial& t) const {
     }
     return {};
 }
-void Game::startWaves() {
+// Oleadas y jefe comparten la plaza de la fuente: a pie, sin tráfico y con el coche aparcado.
+void Game::enterPlaza() {
     auto& q = save.quest;
-    if (!q.owned) {
-        sound(Effect::Click);
-        return;
-    }
     lap = -1;
     leaveTrial();
     reset(plazaParking, -PI * .5f);
-    trial.kind = Event::Waves;
-    trial.rest = 2.4f;
     walking = true;
     child = plazaSpot;
     childYaw = camYaw = 0;
@@ -121,7 +119,18 @@ void Game::startWaves() {
     if (q.equipped == Weapon::None)
         q.equipped = q.has(Weapon::Laser) ? Weapon::Laser : Weapon::Sword;
     hunt.enemies.clear();
+    hunt.born.clear();
     hunt.guide = -1;
+}
+void Game::startWaves() {
+    auto& q = save.quest;
+    if (!q.owned) {
+        sound(Effect::Click);
+        return;
+    }
+    enterPlaza();
+    trial.kind = Event::Waves;
+    trial.rest = 2.4f;
     tell("¡Defiende la plaza!", 0xffdd31, 2.3f);
     switchMode(Mode::Play);
     sound(Effect::Ready);
@@ -220,6 +229,70 @@ void Game::updateTrial(float dt) {
         sound(Effect::Upgrade);
         hunt.shields = 3;
         t.rest = 3.1f;
+    } else if (t.kind == Event::Boss) {
+        updateBoss(dt);
+    } else if (t.kind == Event::Race) {
+        if (t.rest > 0) {
+            float before = t.rest;
+            t.rest -= dt;
+            if (ceilf(before) != ceilf(t.rest))
+                sound(t.rest <= 0 ? Effect::Ready : Effect::Click);
+            return;
+        }
+        t.clock += dt;
+        for (int i = 0; i < rivalCount; i++) {
+            auto& rival = t.rivals[i];
+            // Arranque suave y un vaivén ligero para que no parezcan trenes.
+            constexpr float t0 = 2;
+            float v = (raceLaps * trackLength(rivalLane[i]) + 1.9f - rivalGrid[i]) / (rival.finish - t0 * .5f);
+            float run = t.clock < t0 ? v * t.clock * t.clock / (2 * t0) : v * (t.clock - t0 * .5f);
+            rival.s = rivalGrid[i] + run + 1.1f * sinf(t.clock * .9f + i * 2.1f) * sat(t.clock * .3f);
+            rival.s = std::min(rival.s, raceLaps * trackLength(rivalLane[i]) + 14);
+            trackPoint(rival.s, rivalLane[i], rival.p, rival.yaw);
+            // Los rivales van sobre raíles. Al tocarlos, el coche del jugador se desliza hacia
+            // un lado para poder adelantar en lugar de quedarse frenado detrás.
+            V away = car - rival.p;
+            float gap = away.len();
+            if (gap < 2.6f) {
+                V side = fwd(rival.yaw).right();
+                if (dot(away, side) < 0)
+                    side = -side;
+                V next = car + side * std::min(2.6f - gap, 9 * dt);
+                if (land.town.clear(next, 1.2f))
+                    car = next;
+                if (collisionTime <= 0) {
+                    collisionTime = .6f;
+                    sound(Effect::Bump);
+                }
+            }
+        }
+    } else if (t.kind == Event::Taxi) {
+        t.left -= dt;
+        if (!walking && fabsf(speed) < 2.6f && (car - t.stop).len2() < sq(taxiReach)) {
+            if (!t.aboard) {
+                t.aboard = true;
+                sound(Effect::Door);
+                nextStop(95, 230);
+                tell("¡Llévame a la bandera!", 0x8cf5c0, 2.2f);
+            } else {
+                // Cada viaje da un poco menos de tiempo que el anterior, así la partida siempre acaba.
+                const int bonus = std::max(8, 24 - 2 * t.done);
+                t.aboard = false;
+                t.done++;
+                t.left = std::min(t.left + bonus, 99.f);
+                t.total = std::max(t.total, t.left);
+                pop = .587f;
+                particles(at(car, 1.9f), 30, false);
+                sound(Effect::Collect);
+                t.rider = int(rng.next() % outfitCount);
+                nextStop(50, 170);
+                tell((t.done == 1 ? string("¡1 pasajero!") : "¡" + std::to_string(t.done) + " pasajeros!") + "  +" +
+                         std::to_string(bonus) + " s",
+                     0xffdd31, 2.2f);
+            }
+        }
+        if (t.left <= 0)
+            finishTrial(false);
     } else if (t.kind == Event::Daily) {
         t.left -= dt;
         for (int i = 0; i < int(t.gems.size()); i++) {
@@ -252,6 +325,46 @@ void Game::finishTrial(bool win) {
                          (more.waveBest < rainbowWave
                               ? "   ·   Pintura arcoíris al superar " + std::to_string(rainbowWave)
                               : "   ·   Pintura arcoíris ganada");
+    } else if (t.kind == Event::Taxi) {
+        bool record = t.done > more.taxiBest;
+        if (record) {
+            more.taxiBest = std::min(t.done, 63);
+            dirty = true;
+        }
+        outcome.win = record;
+        outcome.title = record ? "¡Nuevo récord!" : t.done ? "¡Buen servicio!" : "¡Casi!";
+        outcome.big = t.done == 1 ? "1 pasajero" : std::to_string(t.done) + " pasajeros";
+        outcome.detail = "Récord: " + std::to_string(more.taxiBest) + "   ·   Cada viaje da tiempo extra";
+    } else if (t.kind == Event::Race) {
+        int place = racePlace();
+        outcome.win = place == 1;
+        outcome.big = std::to_string(place) + ".º de " + std::to_string(rivalCount + 1);
+        if (place == 1) {
+            if (more.cup < t.level + 1) {
+                more.cup = t.level + 1;
+                dirty = true;
+            }
+            outcome.title = "¡" + string(cupNames[t.level]) + "!";
+            outcome.detail = t.level < 2 ? "Siguiente: " + string(cupNames[t.level + 1]) + ", con rivales más rápidos"
+                                         : string("¡Has ganado las tres copas!");
+        } else {
+            outcome.title = "¡Buena carrera!";
+            outcome.detail = "Llega el primero para ganar la " + string(cupNames[t.level]);
+        }
+    } else if (t.kind == Event::Boss) {
+        if (win) {
+            more.bossWins = std::min(more.bossWins + 1, 15);
+            dirty = true;
+            outcome.title = "¡Jefe derrotado!";
+            outcome.big = "Rey Gelatina";
+            outcome.detail = more.bossWins == 1 ? "Has ganado su traje. La próxima vez será más fuerte"
+                                                : "Victorias: " + std::to_string(more.bossWins) +
+                                                      "   ·   Cada vez vuelve más fuerte";
+        } else {
+            outcome.title = "¡Casi!";
+            outcome.big = "Le quedaban " + std::to_string(std::max(1, t.boss.hp));
+            outcome.detail = "Esquiva sus tres saltos y ataca mientras descansa";
+        }
     } else if (t.kind == Event::Daily) {
         outcome.big = std::to_string(std::min(t.done, t.need)) + " / " + std::to_string(t.need);
         if (win) {
@@ -269,22 +382,222 @@ void Game::finishTrial(bool win) {
         }
     }
     sound(outcome.win ? Effect::Finish : Effect::Ready);
+    if (outcome.win)
+        particles(at(location(), 1.9f), 90, false);
     leaveTrial();
+    lap = -1;
     switchMode(Mode::Result);
 }
 void Game::leaveTrial() {
     if (trial.kind == Event::None)
         return;
-    bool waves = arena();
+    bool plaza = arena();
     trial = {};
-    if (waves)
+    if (plaza)
         setupEnemies();
     hunt.guide = -1;
     resetAttack();
 }
+bool Game::beacon(V& p) const {
+    auto& t = trial;
+    if (t.kind == Event::Taxi) {
+        p = t.stop;
+        return true;
+    }
+    if (t.kind != Event::Daily)
+        return false;
+    float best = 1.e9f;
+    for (int i = 0; i < int(t.gems.size()); i++) {
+        float d = (t.gems[i] - location()).len2();
+        if (!(t.taken & (1u << i)) && d < best) {
+            best = d;
+            p = t.gems[i];
+        }
+    }
+    return best < 1.e9f;
+}
+int Game::racePlace() const {
+    // Durante la carrera se compara el avance. En la meta, el tiempo de llegada de cada rival.
+    int place = 1;
+    // Avance propio: el punto del carril central más cercano al coche.
+    const float length = trackLength();
+    float best = 1.e9f, along = 0;
+    for (int k = 0; k < 96; k++) {
+        V p;
+        float angle;
+        trackPoint(k * length / 96, 20, p, angle);
+        float d = (p - car).len2();
+        if (d < best) {
+            best = d;
+            along = k * length / 96;
+        }
+    }
+    // La meta está 1,9 m después del origen del carril. Las puertas deshacen la ambigüedad.
+    along -= 1.9f;
+    if (lap < 3 && along > length * .7f)
+        along -= length;
+    if (lap > NCHECK - 3 && along < length * .3f)
+        along += length;
+    float mine = trial.done + along / length;
+    for (int i = 0; i < rivalCount; i++) {
+        auto& rival = trial.rivals[i];
+        if (trial.done >= raceLaps)
+            place += rival.finish < trial.clock;
+        else
+            place += (rival.s - 1.9f) / trackLength(rivalLane[i]) > mine;
+    }
+    return place;
+}
+void Game::startRace() {
+    leaveTrial();
+    trackStart();
+    auto& t = trial;
+    t.kind = Event::Race;
+    t.level = std::min(save.more.cup, 2);
+    t.rest = 3;
+    // Segundos por vuelta de cada rival en las copas de bronce, plata y oro.
+    constexpr float pace[3][rivalCount] = {{27, 29, 31.5f}, {18.75f, 20.4f, 22}, {11.8f, 12.6f, 13.6f}};
+    for (int i = 0; i < rivalCount; i++) {
+        t.rivals[i].s = rivalGrid[i];
+        t.rivals[i].finish = raceLaps * pace[t.level][i] + 1;
+        trackPoint(rivalGrid[i], rivalLane[i], t.rivals[i].p, t.rivals[i].yaw);
+    }
+    interface();
+}
+void Game::nextStop(float nearest, float farthest) {
+    V from = car, chosen = trial.stop;
+    for (int tries = 0; tries < 60; tries++) {
+        V p = taxiStops[rng.next() % taxiStops.size()];
+        float d = (p - from).len();
+        if (d < nearest || d > farthest || (p - trial.stop).len2() < 100)
+            continue;
+        chosen = p;
+        break;
+    }
+    trial.stop = chosen;
+}
+void Game::startTaxi() {
+    lap = -1;
+    leaveTrial();
+    reset();
+    if (taxiStops.empty()) {
+        // Paradas en la acera, a media manzana. Se descartan las que tocan un árbol o una farola.
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 5; j++)
+                for (int across = 0; across < 2; across++) {
+                    V mid = across ? V{j * 60.f - 120, i * 60.f - 150} : V{i * 60.f - 150, j * 60.f - 120};
+                    if (onCircuit(mid) || toRoad(mid) > 1)
+                        continue;
+                    for (float side : {-1.f, 1.f}) {
+                        V p = mid + (across ? V{0, side * 9.6f} : V{side * 9.6f, 0});
+                        if (fabsf(p.x) < 166 && fabsf(p.z) < 166 && !onCircuit(p) && land.town.clear(p, .95f))
+                            taxiStops.push_back(p);
+                    }
+                }
+    }
+    auto& t = trial;
+    t.kind = Event::Taxi;
+    t.left = t.total = 60;
+    t.rider = int(rng.next() % outfitCount);
+    t.stop = car;
+    nextStop(40, 120);
+    tell("¡Recoge al pasajero!", 0xffdd31, 2.6f);
+    switchMode(Mode::Play);
+    sound(Effect::Ready);
+}
+// Saltos en las rampas. El coche despega al cruzar la cresta con velocidad.
+void Game::stunt(float dt) {
+    int ramp = -1;
+    float along = 0, bump = rampHeight(car, &ramp, &along), ground = level(car) + bump;
+    float mag = fabsf(speed);
+    if (flying) {
+        lift -= 19 * dt;
+        carHeight += lift * dt;
+        tilt = mix(tilt, std::clamp(lift * .035f, -.3f, .3f), follow(8, dt));
+        if (carHeight - level(car) > 2.5f && lastRamp >= 0 && !(save.more.jumps & (1 << lastRamp))) {
+            save.more.jumps |= 1 << lastRamp;
+            dirty = true;
+            pop = .587f;
+            sound(Effect::Collect);
+            particles(at(car, carHeight + 1), 26, false, 0xffb13a);
+            tell(jumps() == rampCount ? "¡Las seis rampas!"
+                                      : "¡Salto " + std::to_string(jumps()) + " de " + std::to_string(rampCount) + "!",
+                 0xffdd31, 2.6f);
+        }
+        if (carHeight <= ground) {
+            flying = false;
+            carHeight = ground;
+            shake = std::max(shake, .07f);
+            sound(Effect::Bump);
+            particles(at(car, .3f), 10, true);
+        }
+    } else {
+        if (ramp >= 0 && ramp == lastRamp && along * lastAlong < 0 && mag > 6) {
+            flying = true;
+            lift = std::min(9.f, 2.2f + mag * .42f);
+            carHeight = level(car) + rampTop;
+        } else {
+            carHeight = mix(carHeight, ground, follow(bump > 0 ? 30 : 15, dt));
+            // Morro arriba al subir y abajo al bajar, según el sentido de la marcha.
+            V axis = ramp >= 0 && ramps[ramp].alongX ? V{1, 0} : V{0, 1};
+            float heading = dot(fwd(yaw), axis) * (speed < 0 ? -1 : 1);
+            float slope = ramp < 0 ? 0 : (along * heading < 0 ? .31f : -.31f) * fabsf(heading);
+            tilt = mix(tilt, slope, follow(12, dt));
+        }
+        // En el aire se conserva la rampa del despegue para poder premiar el salto.
+        lastRamp = ramp;
+        lastAlong = along;
+    }
+}
 void Game::drawTrial() {
     auto& m = mobile;
     auto& t = trial;
+    // Estrellas que flotan sobre las rampas donde aún no se ha saltado.
+    if (mode == Mode::Play || mode == Mode::Pause)
+        for (int i = 0; i < rampCount; i++) {
+            if ((save.more.jumps & (1 << i)) || (ramps[i].p - location()).len2() > sq(120.f))
+                continue;
+            m.pose = Pose{at(ramps[i].p, 4.3f + .25f * sinf(time * 2.4f + i))}.yaw(time * 1.7f + i);
+            star(m, .85f);
+            m.pose = Pose{at(ramps[i].p, 0)};
+            m.rod({0, 5.4f, 0}, {0, 20, 0}, .16f, .04f, 0xffe9a8, 5, Luz, false);
+        }
+    m.pose = {};
+    if (t.kind == Event::Taxi) {
+        V p = t.stop;
+        Color c = t.aboard ? 0x4dffa6 : 0xffdd31;
+        if (!t.aboard) {
+            // El pasajero espera en la acera mirando a la calzada y saluda con un saltito.
+            V road = p;
+            float best = 1.e9f;
+            for (float a : {0.f, PI * .5f, PI, PI * 1.5f}) {
+                V q = p + fwd(a) * 6;
+                if (toRoad(q) < best) {
+                    best = toRoad(q);
+                    road = q;
+                }
+            }
+            float hop = fabsf(sinf(time * 5)) * .18f;
+            m.pose = Pose{at(p, level(p) + hop)}.yaw((road - p).dir());
+            walker(m, time * 6, .12f, time, paints[t.rider % 6], t.rider);
+            shadows.ground(at(p, .22f), 1.1f, 1.1f, 0x19142f, Sombra);
+        } else {
+            m.pose = Pose{at(p, level(p))};
+            m.cylinder({0, 2.2f, 0}, .07f, 4.4f, 0xfdfdfd, 6);
+            for (int k = 0; k < 6; k++)
+                m.face({.42f + (k % 3) * .44f, 4 - (k / 3) * .44f, 0}, .44f, .44f, (k + k / 3) % 2 ? ink : white);
+        }
+        m.pose = Pose{at(p, .2f)};
+        m.rod({0, 5.4f, 0}, {0, 30, 0}, .24f, .05f, c, 5, Luz, false);
+        for (int k = 0; k < 20; k++) {
+            float a = k * TAU / 20 + time, b = a + TAU / 40;
+            V3 u = at(fwd(a)), v = at(fwd(b));
+            m.quad(u * 1.9f, v * 1.9f, v * 2.25f, u * 2.25f, c, Luz);
+        }
+        m.pose = {};
+    }
+    if (t.kind == Event::Boss)
+        drawBoss();
     if (t.kind != Event::Daily)
         return;
     for (int i = 0; i < int(t.gems.size()); i++) {

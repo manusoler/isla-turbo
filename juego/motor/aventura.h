@@ -18,7 +18,7 @@ constexpr Pickup pickups[] = {{{31, 118}, Weapon::Laser},   {{40, 99}, Weapon::S
                               {{-147, -74}, Weapon::Sword}, {{-24, -90}, Weapon::Laser},
                               {{73, -144}, Weapon::Sword},  {{144, -52}, Weapon::Laser},
                               {{164, 49}, Weapon::Sword},   {{97, 147}, Weapon::Laser}};
-enum class Unlock { Free, Stars, Lap, Green, Purple, Orange, Missions, Weapons, Monsters };
+enum class Unlock { Free, Stars, Lap, Green, Purple, Orange, Missions, Weapons, Monsters, Boss, Jumps };
 struct Outfit {
     const char* name;
     const char* role;
@@ -42,6 +42,8 @@ constexpr Outfit outfitList[] = {
     {"Luma", "Maestra del lago", 0x5252c3, 0xf568a7, 0xffacd9, Unlock::Stars, 6},
     {"DJ Pico", "Tucán mecánico", 0x151b47, 0x00e3ff, 0x46d9ff, Unlock::Purple, 3},
     {"Rai", "Tigre del trueno", 0xb81943, 0x28ebcd, 0xffcf3c, Unlock::Monsters, 15},
+    {"Rey Gelatina", "Antiguo jefe de los monstruos", 0x2f9a3c, 0xffd02e, 0x9bff5a, Unlock::Boss, 1},
+    {"Nitro", "Acróbata de las rampas", 0xe8501c, 0xffd02e, 0xffb13a, Unlock::Jumps, 6},
 };
 constexpr int classicCount = 8;
 constexpr int outfitCount = sizeof(outfitList) / sizeof(Outfit);
@@ -76,6 +78,12 @@ struct Enemy {
     int type = 0, hp = 1, full = 1;
     float phase = 0, angle = 0, respawn = 0, blink = 0, retreat = 0, birth = 0, pace = 1;
     bool wave = false; // Los de las oleadas persiguen siempre y no reaparecen.
+    // Variantes que aparecen tras la primera ronda: el veloz huye y se atrapa con el coche,
+    // el volador solo cae con láser y el gordo se parte en dos pequeños.
+    enum Kind { Normal, Runner, Flyer, Big, Mini };
+    int kind = Normal;
+    bool once = false; // Los pequeños no reaparecen.
+    float lift = 0;
     float detour = 0;
     int lean = 1;
     int life() const { return type == 2 ? 2 : 1; }
@@ -86,7 +94,7 @@ struct Beam {
     float left = 0;
 };
 struct Hunt {
-    vector<Enemy> enemies;
+    vector<Enemy> enemies, born;
     Random rng{2318};
     array<Beam, 2> beams{};
     float delay = 0, swing = 0, hit = 0, shieldTime = 0, regen = 0, noticeTime = 0, streakTime = 0,

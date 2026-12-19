@@ -1,4 +1,4 @@
-# Isla Turbo 2.2.0
+# Isla Turbo 2.3.0
 
 El APK se instala directamente desde la [carpeta principal](../LEEME.md). Este documento explica cómo modificar, probar y volver a compilar el proyecto.
 
@@ -15,7 +15,7 @@ juego/tools/validar.sh
 
 Si utilizas otro directorio de instalación, ajusta las rutas o deja que `juego/tools/env.sh` detecte el SDK local. Puedes especificar `JAVA_HOME` y `BUILD_TOOLS` si hay varias instalaciones. El script compila C++17, genera el DEX y los recursos de Android, alinea las bibliotecas y firma `IslaTurbo.apk`. Las arquitecturas incluidas son arm64-v8a, armeabi-v7a, x86 y x86_64.
 
-El paquete es `es.islaturbo.juego`. La versión 2.2.0 tiene código 7, nivel mínimo 23, destino 35 y requiere OpenGL ES 3.0. El validador comprueba la firma, la versión, el manifiesto sin permisos, el contenido del ZIP, los nombres de los héroes, las funciones JNI y la alineación de las bibliotecas a 16 KiB.
+El paquete es `es.islaturbo.juego`. La versión 2.3.0 tiene código 8, nivel mínimo 23, destino 35 y requiere OpenGL ES 3.0. El validador comprueba la firma, la versión, el manifiesto sin permisos, el contenido del ZIP, los nombres de los héroes, las funciones JNI y la alineación de las bibliotecas a 16 KiB.
 
 ### Actualizaciones
 
@@ -55,7 +55,7 @@ build/host/reanudar
 
 `entrada` utiliza la interfaz JNI desde C++ para probar los gestos en coordenadas normalizadas. `reanudar` simula la pérdida y recuperación del contexto gráfico en plena partida. Las capturas se escriben en `build/`. Para comprobar accesos a memoria y comportamiento indefinido, ejecuta `juego/tools/sanitizar.sh` con los sanitizadores de GCC.
 
-`prueba` incluye también `tests/modos.h`, que comprueba las rondas, los umbrales de las medallas, una vuelta de oro con trazada interior, el fantasma, las oleadas con un jugador quieto, 400 planes del reto del día y el guardado de los retos. `juego/tools/host.sh fotos` y `build/host/fotos 1280 720` escriben capturas de las pantallas de los retos en `build/fotos/`.
+`prueba` incluye también `tests/modos.h`, que comprueba las rondas, los umbrales de las medallas, una vuelta de oro con trazada interior, el fantasma, las oleadas con un jugador quieto, 400 planes del reto del día y el guardado de los retos. `juego/tools/host.sh fotos` y `build/host/fotos 1280 720` escriben capturas de las pantallas de los retos en `build/fotos/`. `tests/fase2.h` cubre la versión 2.3: las seis rampas en los dos sentidos, la carrera con un jugador que no gira y otro con trazada interior en las tres copas, el taxi, el jefe con y sin esquivar y los monstruos veloz, volador y gordo. `fotos2` captura sus pantallas.
 
 `paseo` ensaya una partida desde cero mediante entradas táctiles. Recoge las dos armas, completa las tres misiones y comprueba que se pueden equipar el Piloto de oro y Rai. Después recorre las calles con el joystick hasta reunir las 24 estrellas, reinicia la búsqueda y termina una vuelta al circuito. Al volver a cargar se comprueba que se conservan los 14 trajes. `vestuario` genera las fotos de grupo y `heroes` captura la selección de personajes y el aviso de premio.
 
@@ -93,7 +93,7 @@ Para comprobar el guardado se detuvo el proceso del juego y se volvió a iniciar
 - `motor/android.cpp` conecta Android con el juego. La lógica y el dibujo se ejecutan en el hilo de OpenGL. El sonido se mezcla en otro hilo.
 - `motor/juego.cpp` controla los vehículos, el personaje, el tráfico, los mandos y las reglas de puntuación. El guardado local incluye el vehículo, las preferencias, las 24 estrellas y el mejor tiempo.
 - `motor/aventura.h` define las misiones, los puntos de recogida y los trajes. `misiones.cpp` gestiona los enemigos, los ataques, la reaparición y los premios. `personajes.cpp` y `criaturas.cpp` dibujan las armas y los personajes. `interfaz_misiones.h` contiene los controles y el mapa de la aventura.
-- `motor/extras.h` y `retos.cpp` contienen los retos de la versión 2.2: medallas y coche fantasma del circuito, oleadas y reto del día. `interfaz_retos.h` dibuja el menú de retos, sus marcadores y la pantalla de resultado. Las rondas de misiones se calculan en `aventura.h` a partir de los contadores acumulados.
+- `motor/extras.h` y `retos.cpp` contienen los retos de la versión 2.2: medallas y coche fantasma del circuito, oleadas y reto del día. `interfaz_retos.h` dibuja el menú de retos, sus marcadores y la pantalla de resultado. Las rondas de misiones se calculan en `aventura.h` a partir de los contadores acumulados. La versión 2.3 añade en `retos.cpp` la carrera con rivales sobre raíles (`trackPoint`), el taxi y los saltos (`stunt`, con las rampas definidas en `isla.h`); el jefe y las variantes de monstruo están en `misiones.cpp` y se dibujan en `criaturas.cpp`. Todo lo nuevo se guarda en los bits libres de `extra0`.
 - Los retos se guardan en cuatro valores nuevos, `extra0` a `extra3`. Las versiones anteriores no los leen y sus dos valores no cambian de formato. La actividad pasa también el número de día local para el reto del día.
 - `motor/heroes.cpp` genera los seis nuevos modelos con sus animaciones y accesorios. `Render::makePortraits` dibuja las caras de los 14 personajes en una textura compartida de 768 × 768 una sola vez por contexto gráfico. El vestuario usa las miniaturas y un modelo tridimensional interactivo.
 - El valor de preferencias `partida` de la primera versión conserva su formato. Un segundo valor, `misiones`, guarda las armas, los contadores de cada color, el máximo de estrellas alcanzado, el traje elegido y la opción de mostrar monstruos. La actividad escribe los dos valores en la misma operación.

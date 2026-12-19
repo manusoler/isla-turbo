@@ -213,6 +213,8 @@ void walker(Mesh& m, float phase, float run, float time, Color paint, int skin, 
                    : skin == 10 ? 0x533692
                    : skin == 11 ? 0xffafd7
                    : skin == 12 ? 0x554fea
+                   : skin == 14 ? 0x8be05a
+                   : skin == 15 ? 0x2b2f45
                                 : 0xf89519;
     Color gloves = !hero        ? cream
                    : skin == 8  ? 0x84492b
@@ -220,6 +222,8 @@ void walker(Mesh& m, float phase, float run, float time, Color paint, int skin, 
                    : skin == 10 ? 0x413385
                    : skin == 11 ? 0xffc7db
                    : skin == 12 ? 0xffbc28
+                   : skin == 14 ? 0xffd02e
+                   : skin == 15 ? 0xfdfdfd
                                 : 0xffae28;
     if (skin)
         paint = outfit.trim;

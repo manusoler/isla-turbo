@@ -190,9 +190,13 @@ struct Route {
         tap(Act::QuitTrack);
         Game finalSave;
         finalSave.init(g.save.bits(), g.save.quest.bits());
-        for (int i = 0; i < outfitCount; ++i)
+        // Los catorce trajes de la aventura. Rey Gelatina y Nitro se ganan en los retos.
+        const int questOutfits = 14;
+        for (int i = 0; i < questOutfits; ++i)
             if (!finalSave.unlocked(i))
                 fail(outfitList[i].name);
+        if (finalSave.unlocked(14) || finalSave.unlocked(15))
+            fail("trajes de los retos sin haberlos jugado");
         INFO("Al terminar la vuelta se recogieron %d estrellas del circuito.", finalSave.stars());
         for (int i = 0; i < Nstars; ++i)
             if ((finalSave.save.stars & (1u << i)) && !onCircuit(prizes[i]))
@@ -201,7 +205,7 @@ struct Route {
             finalSave.save.quest.skin != 13 || finalSave.save.quest.enabled)
             fail("progreso después de reiniciar las estrellas");
         INFO("Recorrido completo: %d trajes, 24 estrellas, 3 misiones y 1 vuelta en %.1f s de juego.",
-             outfitCount, elapsed);
+             questOutfits, elapsed);
     }
 };
 } // namespace

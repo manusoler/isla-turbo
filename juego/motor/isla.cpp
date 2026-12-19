@@ -25,6 +25,7 @@ void Island::create() {
                 block(ix, iz);
     circuit();
     beach();
+    stunts();
     for (auto p : prizes)
         if (!town.clear(p, 1.3f))
             INFO("Estrella cerca de obstáculo en %.1f, %.1f", p.x, p.z);
@@ -605,6 +606,28 @@ void Island::circuit() {
     m.cylinder(at(track, .53f), 5.133f, .873f, 0x2d98c4, 24);
     m.cylinder(at(track, 1.054f), 4.829f, .297f, paint, 24);
     town.pole(track, 5.1f, 1.29f);
+}
+void Island::stunts() {
+    for (auto& r : ramps) {
+        auto& m = tile(r.p, 14);
+        m.pose = Pose{at(r.p, .03f)}.yaw(r.alongX ? PI * .5f : 0);
+        const float w = rampWidth - .4f, l = rampLength, h = rampTop;
+        for (float s : {-1.f, 1.f}) {
+            // Cara inclinada con flechas hacia la cresta y un zócalo lateral.
+            m.quad({-w, 0, s * l}, {w, 0, s * l}, {w, h, 0}, {-w, h, 0}, 0xff8a1f, Pintura);
+            for (int k = -2; k <= 2; k++) {
+                float x = k * 2.5f;
+                V3 tip{x, h * .78f + .03f, s * l * .22f}, a{x - .9f, h * .32f + .03f, s * l * .68f},
+                    b{x + .9f, h * .32f + .03f, s * l * .68f};
+                m.tri(a, b, tip, paint, Linea);
+            }
+            m.tri({s * w, 0, -l}, {s * w, 0, l}, {s * w, h, 0}, 0xd2691a);
+            m.quad({-w, .02f, s * (l + .5f)}, {w, .02f, s * (l + .5f)}, {w, .02f, s * l}, {-w, .02f, s * l},
+                   yellow, Linea);
+        }
+        m.box({0, h + .02f, 0}, {2 * w, .08f, .22f}, paint);
+        m.pose = {};
+    }
 }
 void Island::beach() {
     for (int i = 0; i < 4; i++) {

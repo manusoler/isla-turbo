@@ -42,6 +42,30 @@ inline V trackNormal(V p) {
     V d{q.x - std::clamp(q.x, -20.f, 20.f), q.z - std::clamp(q.z, -20.f, 20.f)};
     return d;
 }
+// Rampas en calles sin tráfico. Son badenes de dos caras: se puede saltar en ambos sentidos.
+struct Ramp {
+    V p;
+    bool alongX;
+};
+constexpr int rampCount = 6;
+constexpr float rampLength = 4, rampWidth = 6.6f, rampTop = 1.3f;
+constexpr Ramp ramps[rampCount] = {{{30, -120}, false}, {{90, 120}, false},  {{60, -30}, true},
+                                   {{120, 30}, true},   {{-60, -30}, true}, {{-90, -120}, false}};
+// Altura del badén bajo un punto y, si interesa, su índice y la posición a lo largo de la rampa.
+inline float rampHeight(V p, int* which = nullptr, float* along = nullptr) {
+    for (int i = 0; i < rampCount; i++) {
+        V d = p - ramps[i].p;
+        float u = ramps[i].alongX ? d.x : d.z, v = ramps[i].alongX ? d.z : d.x;
+        if (fabsf(u) >= rampLength || fabsf(v) >= rampWidth)
+            continue;
+        if (which)
+            *which = i;
+        if (along)
+            *along = u;
+        return rampTop * (1 - fabsf(u) / rampLength);
+    }
+    return 0;
+}
 // Punto del circuito a s metros del inicio de la recta de salida. El radio r elige el carril.
 inline float trackLength(float r = 20) {
     return 160 + TAU * r;
@@ -83,6 +107,7 @@ class Island {
     void plaza(Mesh& m);
     void fair(Mesh& m);
     void beach();
+    void stunts();
     void lamp(Mesh& m, V p, float rot);
     void tree(Mesh& m, V p, float h, int type);
     void hedge(Mesh& m, V p, float w, float l);

@@ -58,6 +58,9 @@ enum class Act {
     Waves,
     Daily,
     Retry,
+    Race,
+    Taxi,
+    Boss,
     Portrait0,
     PortraitLast = Portrait0 + outfitCount - 1
 };
@@ -182,7 +185,28 @@ struct Game {
     int medal() const { return medalFor(save.best); }
     int ghostTicks() const;
     bool ghost(V& p, float& angle) const;
-    bool arena() const { return trial.kind == Event::Waves; }
+    bool arena() const { return trial.kind == Event::Waves || trial.kind == Event::Boss; }
+    bool racing() const { return trial.kind == Event::Race; }
+    // Rampas: velocidad vertical, inclinación y rampa del último despegue.
+    bool flying = false;
+    float lift = 0, tilt = 0, lastAlong = 0;
+    int lastRamp = -1;
+    int jumps() const { return __builtin_popcount(save.more.jumps & ((1 << rampCount) - 1)); }
+    void stunt(float dt);
+    vector<V> taxiStops;
+    bool beacon(V& p) const;
+    void enterPlaza();
+    void startRace();
+    void startTaxi();
+    void nextStop(float nearest, float farthest);
+    void startBoss();
+    void updateBoss(float dt);
+    void hurtBoss(int amount);
+    bool bossInReach(Weapon weapon) const;
+    void strike();
+    void defeat(Enemy& e);
+    void drawBoss();
+    int racePlace() const;
     bool busy() const { return save.traffic && !arena(); }
     Trial plan(int seed) const;
     string describe(const Trial& t) const;

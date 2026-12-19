@@ -283,6 +283,32 @@ void Paint::icon(Act act, float x, float y, float r, Color color, Color bg) {
             box(0, .42f, .24f, .5f, .05f, color);
             box(0, .76f, .92f, .22f, .09f, color);
             break;
+        case Act::Race:
+            // Bandera a cuadros.
+            ln(-.72f, -.9f, -.72f, .95f, .16f);
+            for (int k = 0; k < 6; k++)
+                box(-.38f + (k % 3) * .46f, -.62f + (k / 3) * .46f, .46f, .46f, .02f, (k + k / 3) % 2 ? bg : color);
+            break;
+        case Act::Taxi:
+            // Coche de frente con el cartel en el techo.
+            box(0, -.72f, .5f, .3f, .08f, color);
+            box(0, -.28f, 1.1f, .62f, .2f, color);
+            box(0, .28f, 1.7f, .7f, .2f, color);
+            box(0, -.26f, .8f, .34f, .1f, bg);
+            for (int i : {-1, 1}) {
+                box(i * .6f, .78f, .34f, .36f, .1f, color);
+                disk(x + i * .55f * r, y + .28f * r, r * .13f, bg);
+            }
+            break;
+        case Act::Boss:
+            // Corona.
+            tri(pt(-.95f, .55f), pt(-.95f, -.55f), pt(-.4f, .1f), color);
+            tri(pt(.95f, .55f), pt(.95f, -.55f), pt(.4f, .1f), color);
+            tri(pt(-.45f, .55f), pt(0, -.8f), pt(.45f, .55f), color);
+            box(0, .5f, 1.9f, .5f, .1f, color);
+            for (int i = -1; i <= 1; i++)
+                disk(x + i * .95f * r, y - (i ? .6f : .86f) * r, r * .15f, color);
+            break;
         case Act::ReturnToRoad:
         case Act::Another:
         case Act::Retry:
@@ -535,6 +561,27 @@ void Paint::minimap(float x, float y, float w, bool full) {
         disk(q.x, q.z, full ? 13 : 7, white);
         disk(q.x, q.z, full ? 9 : 5, blue);
     }
+    // Rampas en las que aún no se ha saltado.
+    for (int i = 0; i < rampCount; i++)
+        if (!(g.save.more.jumps & (1 << i))) {
+            V q = project(ramps[i].p);
+            float r = full ? 11 : 6;
+            tri({q.x - r, q.z + r * .7f}, {q.x + r, q.z + r * .7f}, {q.x, q.z - r}, navy);
+            tri({q.x - r * .62f, q.z + r * .45f}, {q.x + r * .62f, q.z + r * .45f}, {q.x, q.z - r * .6f}, 0xff8a1f);
+        }
+    V mark;
+    if (g.beacon(mark)) {
+        V q = project(mark);
+        Color c = g.trial.kind == Event::Taxi && g.trial.aboard ? 0x4dffa6 : lemon;
+        disk(q.x, q.z, full ? 14 : 8, navy);
+        disk(q.x, q.z, full ? 10 : 5.5f, c);
+    }
+    if (g.racing())
+        for (auto& rival : g.trial.rivals) {
+            V q = project(rival.p);
+            disk(q.x, q.z, full ? 9 : 5, navy);
+            disk(q.x, q.z, full ? 6 : 3.4f, 0xff5ab0);
+        }
     if (g.walking) {
         V q = project(g.car);
         disk(q.x, q.z, full ? 16 : 7, navy);
@@ -567,12 +614,23 @@ void Paint::play() {
     circleButton(Act::Pause, s.R - 69, s.T + 68, 42);
     circleButton(Act::Cam, s.R - 172, s.T + 68, 39);
     if (g.lap >= 0) {
-        std::snprintf(str, sizeof(str), "%d / %d", g.lap, NCHECK);
         round(cx, s.T + 61, 327, 68, 31, navy, 228);
-        icon(Act::Track, cx - 122, s.T + 61, 22, white, navy);
-        text(cx - 52, s.T + 61, str, 29, cyan, 89);
-        line({cx + 9, s.T + 42}, {cx + 9, s.T + 80}, 2, white, 88, false);
-        text(cx + 84, s.T + 61, tiempo(int(g.lapTime * 100)).c_str(), 29, white, 119);
+        if (g.racing()) {
+            // Carrera: vuelta y puesto en lugar de puertas y cronómetro.
+            int place = g.racePlace();
+            std::snprintf(str, sizeof(str), "Vuelta %d/%d", std::min(g.trial.done + 1, raceLaps), raceLaps);
+            icon(Act::Race, cx - 122, s.T + 61, 20, white, navy);
+            text(cx - 36, s.T + 61, str, 26, cyan, 128);
+            line({cx + 40, s.T + 42}, {cx + 40, s.T + 80}, 2, white, 88, false);
+            std::snprintf(str, sizeof(str), "%d.º", place);
+            text(cx + 98, s.T + 61, str, 36, place == 1 ? lemon : white, 90);
+        } else {
+            std::snprintf(str, sizeof(str), "%d / %d", g.lap, NCHECK);
+            icon(Act::Track, cx - 122, s.T + 61, 22, white, navy);
+            text(cx - 52, s.T + 61, str, 29, cyan, 89);
+            line({cx + 9, s.T + 42}, {cx + 9, s.T + 80}, 2, white, 88, false);
+            text(cx + 84, s.T + 61, tiempo(int(g.lapTime * 100)).c_str(), 29, white, 119);
+        }
         V target = g.lap < NCHECK ? checks[g.lap] : V{-108.1f, 50};
         float a = (target - g.location()).dir() - g.camYaw;
         disk(cx, s.T + 131, 31, navy, 204);
@@ -583,12 +641,24 @@ void Paint::play() {
         }
         // Tiempo del fantasma: la siguiente medalla o, con el oro ganado, tu récord.
         int rival = g.medal();
-        round(cx + 121, s.T + 131, 150, 46, 22, navy, 204);
-        if (rival < 3)
-            medal(cx + 72, s.T + 134, 15, rival + 1);
-        else
-            star2(cx + 72, s.T + 131, 14, cyan);
-        text(cx + 137, s.T + 131, tiempo(g.ghostTicks()).c_str(), 22, white, 92);
+        if (!g.racing()) {
+            round(cx + 121, s.T + 131, 150, 46, 22, navy, 204);
+            if (rival < 3)
+                medal(cx + 72, s.T + 134, 15, rival + 1);
+            else
+                star2(cx + 72, s.T + 131, 14, cyan);
+            text(cx + 137, s.T + 131, tiempo(g.ghostTicks()).c_str(), 22, white, 92);
+        } else if (g.trial.rest > 0) {
+            // Semáforo de salida.
+            int n = std::max(1, int(ceilf(g.trial.rest)));
+            float beat = g.trial.rest - floorf(g.trial.rest);
+            disk(cx, cy - 40, 92 + 14 * beat, navy, 225);
+            std::snprintf(str, sizeof(str), "%d", n);
+            text(cx, cy - 40, str, 110, lemon, 150);
+        } else if (g.trial.clock < 1) {
+            disk(cx, cy - 40, 104, 0x0f9e62, int(230 * (1 - g.trial.clock)));
+            text(cx, cy - 40, "¡YA!", 74, white, 180, int(255 * (1 - g.trial.clock)));
+        }
     }
     if (!g.walking) {
         for (int i = 0; i < 2; i++) {

@@ -392,6 +392,77 @@ void raiSuit(Mesh& m, float time, float stride) {
     m.tri({.01f, 1.033f, .326f}, {-.104f, .882f, .326f}, {.083f, .882f, .326f}, 0xf27215, Luz);
     m.tri({.009f, .753f, .326f}, {.106f, .908f, .326f}, {-.051f, .908f, .326f}, 0xf27215, Luz);
 }
+// El Rey Gelatina presta su cabeza temblona y su corona a quien le gana.
+void rey(Mesh& m, float time, float blink) {
+    Pose head = m.pose;
+    constexpr Color jelly = 0x49d06a, deep = 0x227e46;
+    float wobble = .02f * sinf(time * 5.3f);
+    m.ball({}, {.5f + wobble, .46f - wobble, .47f}, jelly, 16, 10, Pintura);
+    m.ball({0, -.2f, 0}, {.54f - wobble, .27f, .5f}, deep, 14, 7);
+    m.ball({0, -.1f, -.2f}, {.38f, .3f, .3f}, 0x8ff0a0, 13, 8);
+    for (float s : sides) {
+        eye(m, {s * .17f, .03f, -.44f}, .075f, blink);
+        m.ball({s * .29f, -.11f, -.38f}, {.06f, .035f, .03f}, 0xff9fb0, 8, 4);
+        m.rod({s * .2f, .33f, .05f}, {s * .4f, .64f + .03f * sinf(time * 4 + s), .06f}, .05f, .03f, deep, 6);
+        m.ball({s * .4f, .65f + .03f * sinf(time * 4 + s), .06f}, {.08f, .08f, .08f}, gold, 7, 4, Luz);
+    }
+    smile(m, {0, -.2f, -.47f}, .11f, night);
+    m.cylinder({0, .42f, 0}, .3f, .12f, gold, 14, Oro);
+    for (int i = 0; i < 6; i++) {
+        V3 u = at(fwd(i * TAU / 6) * .25f, .44f);
+        m.rod(u, u + Y * .22f, .09f, 0, 0xffd544, 5, Oro);
+        m.ball(u + Y * .22f, {.04f, .04f, .04f}, i % 2 ? rose : lagoon, 6, 4, Luz);
+    }
+    m.pose = head;
+}
+void reySuit(Mesh& m, float time, float stride) {
+    m.cylinder({0, .66f, 0}, .315f, .1f, gold, 14, Oro);
+    gem(m, {0, .92f, -.3f}, .1f, rose);
+    // Capa corta que ondea al andar.
+    float sway = .08f * sinf(time * 3) + .12f * fabsf(stride);
+    V3 a{-.24f, 1.1f, .27f}, b{.24f, 1.1f, .27f}, c{.42f, .42f, .44f + sway}, d{-.42f, .42f, .44f + sway};
+    m.quad(a, b, c, d, 0xd8243c);
+    m.quad(d, c, b, a, 0x8f1430);
+    m.rod(a, b, .05f, .05f, gold, 6, Oro);
+}
+// Nitro lleva casco de carreras con cresta de fuego y dos propulsores a la espalda.
+void nitro(Mesh& m, float time, float blink) {
+    Pose head = m.pose;
+    constexpr Color shell = 0xf2541b;
+    m.ball({}, {.5f, .48f, .49f}, shell, 16, 10, Pintura);
+    m.ball({0, 0, -.23f}, {.47f, .3f, .34f}, night, 14, 7);
+    m.ball({0, 0, -.26f}, {.44f, .26f, .34f}, 0x21365c, 14, 7, Cristal);
+    m.roundBox({0, -.3f, -.3f}, {.56f, .16f, .36f}, .07f, cream);
+    for (float s : sides) {
+        eye(m, {s * .15f, .01f, -.575f}, .06f, blink, 0xffe04a);
+        m.ball({s * .46f, -.04f, .02f}, {.07f, .15f, .15f}, gold, 9, 5, Oro);
+        // Llamas pintadas en los laterales.
+        for (int k = 0; k < 3; k++)
+            m.tri({s * .5f, .1f - k * .13f, -.2f}, {s * .46f, .16f - k * .13f, .34f - k * .05f},
+                  {s * .5f, -.02f - k * .13f, -.12f}, k == 1 ? 0xffe04a : gold, Luz);
+    }
+    for (int k = 0; k < 5; k++) {
+        float z = -.3f + k * .16f, tall = .2f + .06f * sinf(time * 9 + k * 1.7f);
+        m.rod({0, .44f - fabsf(z) * .25f, z}, {0, .46f - fabsf(z) * .25f + tall, z + .1f}, .075f, 0,
+              k % 2 ? 0xffe04a : 0xff8a1f, 5, Luz);
+    }
+    m.pose = head;
+}
+void nitroSuit(Mesh& m, float time, float stride) {
+    m.cylinder({0, .68f, 0}, .312f, .09f, night, 12);
+    for (int k = 0; k < 6; k++)
+        m.box(at(fwd(k * TAU / 6 + .26f) * .3f, .68f), {.1f, .09f, .1f}, white);
+    // Rayo en el pecho.
+    m.tri({.02f, 1.02f, -.3f}, {-.13f, .84f, -.31f}, {.03f, .86f, -.31f}, 0xffe04a, Luz);
+    m.tri({-.02f, .74f, -.3f}, {.13f, .9f, -.31f}, {-.03f, .88f, -.31f}, 0xffe04a, Luz);
+    for (float s : sides) {
+        m.rod({s * .15f, 1.06f, .34f}, {s * .15f, .68f, .36f}, .1f, .12f, 0x8f9bb3, 9, Cromo);
+        m.rod({s * .15f, 1.06f, .34f}, {s * .15f, 1.14f, .33f}, .1f, .03f, 0xf2541b, 9);
+        float flame = .2f + .12f * fabsf(stride) + .05f * sinf(time * 17 + s);
+        m.rod({s * .15f, .68f, .36f}, {s * .15f, .68f - flame, .38f}, .09f, 0, 0xffb13a, 6, Luz);
+        m.rod({s * .15f, .68f, .36f}, {s * .15f, .68f - flame * .6f, .38f}, .05f, 0, 0xfff3b0, 5, Luz);
+    }
+}
 } // namespace
 void heroHead(Mesh& m, int skin, float time) {
     auto keep = m.pose;
@@ -414,6 +485,12 @@ void heroHead(Mesh& m, int skin, float time) {
             break;
         case 13:
             rai(m, time, blink);
+            break;
+        case 14:
+            rey(m, time, blink);
+            break;
+        case 15:
+            nitro(m, time, blink);
             break;
     }
     m.pose = keep;
@@ -438,6 +515,12 @@ void heroSuit(Mesh& m, int skin, float time, float stride) {
             break;
         case 13:
             raiSuit(m, time, stride);
+            break;
+        case 14:
+            reySuit(m, time, stride);
+            break;
+        case 15:
+            nitroSuit(m, time, stride);
             break;
     }
     m.pose = keep;
