@@ -148,7 +148,7 @@ void Game::draw() {
             shadows.ground(at(child + V{.214f, -.225f}, .213f), 1.568f, 1.687f, 0x11112b, Sombra);
             shadows.ground(at(child, .22f), 1.014f, 1.039f, 0x19142f, Sombra);
         }
-        if (save.traffic)
+        if (busy())
             for (auto& t : traffic) {
                 float d = (t.p - location()).len();
                 if (d > 139)
@@ -201,6 +201,19 @@ void Game::draw() {
                            center + Z * .561f, c, Luz);
             }
         }
+        V ghostAt;
+        float ghostYaw = 0;
+        if (mode != Mode::Finish && ghost(ghostAt, ghostYaw)) {
+            // Coche fantasma: flota, no choca y lleva el color de la medalla que representa.
+            int target = medal();
+            Color tone = blend(target < 3 ? medalColors[target + 1] : 0x8ff3ff, white, .35f);
+            m.pose = Pose{at(ghostAt, .42f + .09f * sinf(time * 3.1f))}.yaw(ghostYaw);
+            vehicle(m, {0, tone, 0, time * 9, false, false, true});
+            m.pose = Pose{at(ghostAt, 3.25f + .15f * sinf(time * 3.1f))}.yaw(time * 2);
+            star(m, .5f);
+            m.pose = {};
+        }
+        drawTrial();
         if (adventure())
             drawHunt();
         for (auto& f : fx) {

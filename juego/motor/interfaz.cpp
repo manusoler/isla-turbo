@@ -151,6 +151,11 @@ struct Paint {
     void portrait(int i, float x, float y, float side);
     void lock(float x, float y, float r, Color color, Color bg);
     void huntHud();
+    void medal(float x, float y, float r, int level);
+    void gem(float x, float y, float r, Color c);
+    void trialBar();
+    void games();
+    void result();
     void missions();
     void wardrobe();
     void home();
@@ -271,8 +276,16 @@ void Paint::icon(Act act, float x, float y, float r, Color color, Color bg) {
             disk(x, y + .218f * r, .196f * r, color);
             ln(0, .229f, g.save.fast ? .443f : -.321f, -.181f, .171f);
             break;
+        case Act::Games:
+            box(0, -.3f, 1.12f, 1.02f, .34f, color);
+            arc(x - .6f * r, y - .38f * r, .3f * r, .15f * r, PI, TAU, color, 255, 10);
+            arc(x + .6f * r, y - .38f * r, .3f * r, .15f * r, 0, PI, color, 255, 10);
+            box(0, .42f, .24f, .5f, .05f, color);
+            box(0, .76f, .92f, .22f, .09f, color);
+            break;
         case Act::ReturnToRoad:
         case Act::Another:
+        case Act::Retry:
         case Act::Replay:
             arc(x, y, .668f * r, .232f * r, -1.18f, 4.562f, color);
             tri(pt(-.941f, -.92f), pt(-.379f, -.024f), pt(-1.159f, -.089f), color);
@@ -390,8 +403,9 @@ void Paint::home() {
     gradient(s.w * .315f, cy, s.w * .63f, s.h, 0x093369, 105, 0, true);
     logo(x, y - 142, std::min(w * .438f, 714.f));
     pill(Act::Play, x, y + 107, 345, 99, "Jugar", 0xffed57, 0xffb819, navy, true, 54);
-    pill(Act::Garage, x - 114, y + 224, 213, 74, "Garaje", white, 0xd4f1ff, navy, true, 31);
-    pill(Act::Wardrobe, x + 114, y + 224, 213, 74, "Trajes", white, 0xd4f1ff, navy, true, 31);
+    pill(Act::Garage, x - 158, y + 224, 150, 74, "Garaje", white, 0xd4f1ff, navy, true, 25);
+    pill(Act::Wardrobe, x, y + 224, 150, 74, "Trajes", white, 0xd4f1ff, navy, true, 25);
+    pill(Act::Games, x + 158, y + 224, 150, 74, "Retos", 0xffed57, 0xffb819, navy, true, 25);
     circleButton(Act::Sound, s.R - 68, s.T + 62, 39);
 }
 void Paint::garage() {
@@ -410,17 +424,32 @@ void Paint::garage() {
     circleButton(Act::CarPrev, cx - d, cy - 26, 55, false);
     circleButton(Act::CarNext, cx + d, cy - 26, 55, false);
     float y = s.B - 88;
-    round(cx, y + 5, 547, 98, 50, edge, 132);
-    round(cx, y, 547, 98, 50, navy, 242);
+    round(cx, y + 5, 566, 98, 50, edge, 132);
+    round(cx, y, 566, 98, 50, navy, 242);
     for (int i = 0; i < NPAINT; i++) {
-        float x = cx + (i - 2.5f) * 87;
-        bool selected = i == g.save.color;
+        float x = cx + (i - (NPAINT - 1) * .5f) * 66;
+        bool selected = i == g.save.color, open = g.paintUnlocked(i);
         if (selected)
-            disk(x, y, 39, white);
-        disk(x, y, selected ? 33 : 30, paints[i]);
-        if (selected)
-            check(x, y, 29, white);
-        hot(Act(int(Act::Color0) + i), x, y, 84, 95);
+            disk(x, y, 32, white);
+        float r = selected ? 28 : 26;
+        if (i == rainbowPaint) {
+            // Seis gajos de colores para la pintura que cambia sola.
+            for (int k = 0; k < 6; k++)
+                tri({x, y}, V{x, y} + fwd(k * TAU / 6) * r, V{x, y} + fwd((k + 1) * TAU / 6) * r,
+                    rainbow(k / 6.f), open ? 255 : 120);
+        } else
+            disk(x, y, r, paints[i], open ? 255 : 120);
+        if (!open) {
+            disk(x, y, 15, navy, 235);
+            lock(x, y, 10, white, navy);
+        } else if (selected)
+            check(x, y, 24, i == rainbowPaint ? navy : white);
+        hot(Act(int(Act::Color0) + i), x, y, 64, 95);
+    }
+    if (g.hintTime > 0) {
+        float w = width(g.hint.c_str(), 25) + 56;
+        round(cx, y - 84, w, 52, 24, navy, 240);
+        text(cx, y - 85, g.hint.c_str(), 25, lemon, w - 30);
     }
     float tx = std::min((s.R - s.L) * .367f, 463.f);
     round(cx - tx, y, 205, 61, 29, navy, 220);
@@ -524,6 +553,7 @@ static string tiempo(int tick) {
     std::snprintf(label, sizeof(label), "%d:%02d,%02d", tick / 6000, tick / 100 % 60, tick % 100);
     return label;
 }
+#include "interfaz_retos.h"
 void Paint::play() {
     float x = s.L + 111, y = s.T + 110;
     minimap(x, y, 158, false);
@@ -551,6 +581,14 @@ void Paint::play() {
             float d = 1 - g.gateFx / .359f;
             arc(cx, s.T + 131, 33 + 21 * d, 4, 0, TAU, cyan, int(251 * (1 - d)));
         }
+        // Tiempo del fantasma: la siguiente medalla o, con el oro ganado, tu récord.
+        int rival = g.medal();
+        round(cx + 121, s.T + 131, 150, 46, 22, navy, 204);
+        if (rival < 3)
+            medal(cx + 72, s.T + 134, 15, rival + 1);
+        else
+            star2(cx + 72, s.T + 131, 14, cyan);
+        text(cx + 137, s.T + 131, tiempo(g.ghostTicks()).c_str(), 22, white, 92);
     }
     if (!g.walking) {
         for (int i = 0; i < 2; i++) {
@@ -609,14 +647,16 @@ void Paint::play() {
         disk(k.x, k.z, 52, white);
         disk(k.x, k.z, 44, 0x32b5fa);
         bool near = (g.child - g.car).len() < 5.3f;
-        pill(Act::Door, s.R - (g.armed() ? 145 : 169), s.B - (g.armed() ? 303 : 119), g.armed() ? 196 : 251,
+        if (!g.arena())
+            pill(Act::Door, s.R - (g.armed() ? 145 : 169), s.B - (g.armed() ? 303 : 119), g.armed() ? 196 : 251,
              g.armed() ? 76 : 109, near ? "Subir" : "Volver", 0xffed57, 0xffbb1a, navy, true,
              g.armed() ? 31 : 39);
         V o;
         float dist = (g.child - g.car).len();
         bool visible = g.camera.project(at(g.car, 3.151f), o, s) && o.x > s.L + 68 && o.x < s.R - 68 &&
                        o.z > s.T + 95 && o.z < s.B - 259;
-        if (!near && !visible) {
+        if (g.arena()) {
+        } else if (!near && !visible) {
             float a = (g.car - g.child).dir() - g.camYaw;
             round(cx, s.B - 63, 219, 66, 37, navy, 224);
             navigation(cx - 73, s.B - 63, a, 22, lemon);
@@ -631,6 +671,8 @@ void Paint::play() {
             hot(Act::Door, o.x, o.z + j, 78, 79);
         }
     }
+    if (g.trial.kind != Event::None)
+        trialBar();
     huntHud();
     if (g.celebration > 0) {
         float y = s.T + 191;
@@ -665,10 +707,10 @@ void Paint::pause() {
         portrait(g.prizeOutfit, cx + 294, y - 166, 54);
     }
     pill(Act::Garage, cx - 161, y - 16, 295, 75, "Garaje", white, ice, navy);
-    if (g.lap >= 0)
+    if (g.lap >= 0 || g.trial.kind != Event::None)
         pill(Act::QuitTrack, cx + 161, y - 16, 295, 75, "Paseo libre", white, ice, navy);
     else
-        pill(Act::Track, cx + 161, y - 16, 295, 75, "Circuito", white, ice, navy);
+        pill(Act::Games, cx + 161, y - 16, 295, 75, "Retos", 0xffee56, 0xffbe18, navy);
     pill(Act::Map, cx - 161, y + 81, 295, 75, "Mapa", white, ice, navy);
     pill(Act::ReturnToRoad, cx + 161, y + 81, 295, 75, "Recolocar", white, ice, navy);
     for (int i = 0; i < 3; i++) {
@@ -723,13 +765,23 @@ void Paint::finish() {
         star2(x, y - 5, i ? 49 : 69, lemon, i * .221f);
     }
     text(cx, cy - 111, "¡Vuelta completa!", 57, white, 589);
-    text(cx, cy - 16, tiempo(int(g.lapTime * 100 + .5f)).c_str(), 76, lemon, 524);
+    text(cx, cy - 22, tiempo(int(g.lapTime * 100 + .5f)).c_str(), 76, lemon, 524);
     string label = g.firstLap ? "¡Nuevo récord!   ·   Has ganado a Astro"
                    : g.record ? "¡Nuevo récord!"
                               : "Récord  " + tiempo(g.save.best);
-    text(cx, cy + 58, label.c_str(), 29, cyan, 589);
-    pill(Act::QuitTrack, cx - 161, cy + 149, 291, 81, "Paseo libre", white, ice, navy);
-    pill(Act::Replay, cx + 161, cy + 149, 291, 81, "Otra vuelta", 0xffeb51, 0xffb813, navy);
+    text(cx, cy + 40, label.c_str(), 27, cyan, 589);
+    // Medalla conseguida y tiempo que pide la siguiente.
+    int m = g.medal();
+    string goal = g.medalWon == 3  ? string("¡Medalla de oro y pintura de oro para tu coche!")
+                  : g.medalWon > 0 ? "¡Medalla de " + string(g.medalWon == 2 ? "plata" : "bronce") + "!   " +
+                                         medalNames[m + 1] + ": menos de " + tiempo(medalTicks[m])
+                  : m < 3          ? string(medalNames[m + 1]) + ": menos de " + tiempo(medalTicks[m])
+                                   : string("Tienes el oro. ¡Gana a tu fantasma!");
+    float tw = std::min(560.f, width(goal.c_str(), 24));
+    medal(cx - tw * .5f - 22, cy + 84, 17, m);
+    text(cx + 16, cy + 82, goal.c_str(), 24, white, 560);
+    pill(Act::QuitTrack, cx - 161, cy + 160, 291, 76, "Paseo libre", white, ice, navy);
+    pill(Act::Replay, cx + 161, cy + 160, 291, 76, "Otra vuelta", 0xffeb51, 0xffb813, navy);
 }
 } // namespace
 void Game::interface() {
@@ -754,6 +806,12 @@ void Game::interface() {
             break;
         case Mode::Finish:
             p.finish();
+            break;
+        case Mode::Games:
+            p.games();
+            break;
+        case Mode::Result:
+            p.result();
             break;
     }
 }

@@ -27,8 +27,11 @@ import javax.microedition.khronos.opengles.GL10;
 @SuppressWarnings("deprecation")
 public final class Isla extends Activity {
     static { System.loadLibrary("isla"); }
-    private static native boolean init(long progress, long missions);
+    private static native boolean init(long progress, long missions, long e0, long e1, long e2, long e3,
+                                       int day);
     private static native long missions();
+    private static native long extra(int word);
+    private static native void today(int day);
     private static native void size(int w, int h, int left, int right, int top, int bottom);
     private static native long render();
     private static native boolean needsFrame();
@@ -59,8 +62,18 @@ public final class Isla extends Activity {
         }
     };
     private void save(long state) {
-        if (state != 0)
-            prefs.edit().putLong("partida", state).putLong("misiones", missions()).apply();
+        if (state == 0)
+            return;
+        SharedPreferences.Editor editor =
+            prefs.edit().putLong("partida", state).putLong("misiones", missions());
+        for (int i = 0; i < 4; i++)
+            editor.putLong("extra" + i, extra(i));
+        editor.apply();
+    }
+    // Número de día local, para que el reto del día cambie a medianoche.
+    private static int day() {
+        long now = System.currentTimeMillis();
+        return (int)((now + java.util.TimeZone.getDefault().getOffset(now)) / 86400000L);
     }
 
     @Override
@@ -107,6 +120,8 @@ public final class Isla extends Activity {
     protected void onResume() {
         super.onResume();
         view.onResume();
+        final int day = day();
+        view.queueEvent(() -> today(day));
         view.requestRender();
         running = true;
         Choreographer.getInstance().postFrameCallback(frame);
@@ -225,7 +240,9 @@ public final class Isla extends Activity {
         }
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            if (!init(prefs.getLong("partida", 0), prefs.getLong("misiones", 0))) {
+            if (!init(prefs.getLong("partida", 0), prefs.getLong("misiones", 0), prefs.getLong("extra0", 0),
+                      prefs.getLong("extra1", 0), prefs.getLong("extra2", 0), prefs.getLong("extra3", 0),
+                      day())) {
                 runOnUiThread(() -> {
                     if (!isFinishing())
                         new AlertDialog.Builder(Isla.this)

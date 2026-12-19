@@ -89,9 +89,17 @@ void Game::populate() {
     add({90, -90}, {150, 90}, 61, 6.2f, true, 0xff79ad, 0);
     add({-150, -90}, {-90, 30}, 67, 6.81f, true, 0x2285cf, 0);
 }
-void Game::init(uint64_t state, uint64_t progress) {
+void Game::init(uint64_t state, uint64_t progress, const array<uint64_t, extraWords>& extra, int day) {
     save.restore(state);
     save.quest.restore(progress);
+    for (int i = 0; i < extraWords; i++)
+        save.more.restore(i, extra[i]);
+    today = day;
+    trial = {};
+    outcome = {};
+    medalWon = 0;
+    if (!paintUnlocked(save.color))
+        save.color = 0;
     save.quest.peak = std::max(save.quest.peak, stars());
     if (!unlocked(save.quest.skin))
         save.quest.skin = 0;
@@ -162,7 +170,7 @@ void Game::toStreet() {
                         continue;
                     candidate += fwd(dir * PI * .5f).right() * 3.51f;
                     float diff = (candidate - location()).len2() + 60 * fabsf(wrap(dir * PI * .5f - yaw));
-                    if (save.traffic)
+                    if (busy())
                         for (auto& t : traffic)
                             if ((t.p - candidate).len() < 7)
                                 diff += 9000;
@@ -177,6 +185,8 @@ void Game::toStreet() {
     switchMode(Mode::Play);
 }
 void Game::changeSeat() {
+    if (arena())
+        return; // En las oleadas no hay coche donde refugiarse.
     if (!walking) {
         // Preferir el lado del conductor. Si hay una pared, probar las otras puertas y los extremos.
         V chosen = car;
@@ -188,7 +198,7 @@ void Game::changeSeat() {
                 if (!land.town.clear(p, .575f))
                     continue;
                 bool empty = true;
-                if (save.traffic)
+                if (busy())
                     for (auto& t : traffic)
                         if ((t.p - p).len2() < sq(2.98f))
                             empty = false;
@@ -241,7 +251,7 @@ static V bound(V p, float r) {
     return {std::clamp(p.x, -k, k) - p.x, std::clamp(p.z, -k, k) - p.z};
 }
 void Game::others(float dt) {
-    if (!save.traffic)
+    if (!busy())
         return;
     for (size_t i = 0; i < traffic.size(); i++) {
         auto& t = traffic[i];
@@ -312,7 +322,7 @@ void Game::pedestrian(float dt) {
             child += land.town.items[i].push(child, FOOT_RADIUS);
         for (float end : SEGMENTS)
             child += separate(child, car + fwd(yaw) * end, CAR_RADIUS + FOOT_RADIUS);
-        if (save.traffic)
+        if (busy())
             for (auto& t : traffic) {
                 if ((t.p - child).len2() > 12)
                     continue;
@@ -343,7 +353,7 @@ void Game::collide(float) {
             apply(bound(center, CAR_RADIUS));
             for (int i : land.town.around(center))
                 apply(land.town.items[i].push(car + forward * e, CAR_RADIUS));
-            if (save.traffic)
+            if (busy())
                 for (auto& t : traffic) {
                     if ((car - t.p).len2() > sq(5.126f))
                         continue;
@@ -396,7 +406,7 @@ void Game::helpTurn() {
         for (int i = 1; i <= 16; i++) {
             V q = car + dir * float(i);
             bool empty = land.town.clear(q, CAR_RADIUS + .13f);
-            if (save.traffic)
+            if (busy())
                 for (auto& t : traffic) {
                     if ((q - t.p).len() < 3.618f) {
                         empty = false;
@@ -548,11 +558,13 @@ void Game::rewards(float dt) {
     if (fabsf(dot(car - target, dir)) < 1.6f && fabsf(dot(car - target, dir.right())) < 8.5f) {
         if (lap == NCHECK) {
             int ticks = std::max(1, int(lapTime * 100 + .5f));
+            int before = medal();
             record = !save.best || ticks < save.best;
             if (record) {
                 save.best = ticks;
                 dirty = true;
             }
+            medalWon = medal() > before ? medal() : 0;
             announced |= 1u << 2; // El podio ya anuncia a Astro al acabar la primera vuelta.
             sound(Effect::Finish);
             particles(at(car, 1.44f), 108, false);
@@ -590,7 +602,13 @@ void Game::back() {
             break;
         case Mode::Garage:
         case Mode::Map:
+        case Mode::Games:
             switchMode(previous);
+            break;
+        case Mode::Result:
+            leaveTrial();
+            reset();
+            switchMode(Mode::Play);
             break;
         case Mode::Pause:
             switchMode(Mode::Play);
@@ -605,7 +623,7 @@ void Game::back() {
     }
 }
 void Game::switchMode(Mode next) {
-    if (next == Mode::Garage || next == Mode::Map)
+    if ((next == Mode::Garage || next == Mode::Map || next == Mode::Games) && mode != next)
         previous = mode;
     mode = next;
     menuTime = 0;
@@ -630,6 +648,7 @@ void Game::perform(Act a) {
     switch (a) {
         case Act::Home:
             lap = -1;
+            leaveTrial();
             reset();
             switchMode(Mode::Home);
             break;
@@ -695,7 +714,7 @@ void Game::perform(Act a) {
             }
             return;
         case Act::ToggleEnemies:
-            if (lap < 0) {
+            if (lap < 0 && trial.kind == Event::None) {
                 save.quest.enabled = !save.quest.enabled;
                 hunt.guide = -1;
                 resetAttack();
@@ -770,13 +789,30 @@ void Game::perform(Act a) {
             return;
         case Act::Track:
         case Act::Replay:
+            leaveTrial();
             trackStart();
             return;
         case Act::QuitTrack:
             lap = -1;
+            leaveTrial();
             reset();
             switchMode(Mode::Play);
             break;
+        case Act::Games:
+            switchMode(Mode::Games);
+            break;
+        case Act::Waves:
+            startWaves();
+            return;
+        case Act::Daily:
+            startDaily();
+            return;
+        case Act::Retry:
+            if (outcome.kind == Event::Waves)
+                startWaves();
+            else if (outcome.kind == Event::Daily)
+                startDaily();
+            return;
         case Act::ReturnToRoad:
             toStreet();
             break;
@@ -799,10 +835,22 @@ void Game::perform(Act a) {
         case Act::Color3:
         case Act::Color4:
         case Act::Color5:
-            save.color = int(a) - int(Act::Color0);
+        case Act::Color6:
+        case Act::Color7: {
+            int wanted = int(a) - int(Act::Color0);
+            if (!paintUnlocked(wanted)) {
+                hint = paintRule(wanted);
+                hintTime = 3.2f;
+                sound(Effect::Click);
+                interface();
+                return;
+            }
+            save.color = wanted;
+            hintTime = 0;
             dirty = true;
             sound(Effect::Color);
             return;
+        }
         default:
             return;
     }
@@ -915,6 +963,7 @@ void Game::step(float dt) {
     dt = std::clamp(dt, .00001f, .122f);
     menuTime += dt;
     clock += dt;
+    hintTime = std::max(0.f, hintTime - dt);
     if (mode == Mode::Play || mode == Mode::Home || mode == Mode::Garage || mode == Mode::Finish)
         time += dt;
     int steps = std::max(1, int(ceilf(dt * 100)));
@@ -943,6 +992,7 @@ void Game::step(float dt) {
     if (mode == Mode::Play) {
         updateHunt(dt);
         announceOutfits(dt);
+        updateTrial(dt);
     }
     fx.erase(std::remove_if(fx.begin(), fx.end(), [](auto& f) { return f.life <= 0 || f.p.y < 0; }),
              fx.end());

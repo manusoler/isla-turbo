@@ -41,7 +41,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
             assert all(int(line.split()[-1],16)>=16384 for line in elf.splitlines() if line.strip().startswith('LOAD'))
             assert 'TEXTREL' not in elf
             assert 'libc++_shared.so' not in elf
-            for name in ['init','size','render','missions','needsFrame','touch','back','paused','pcm','quiet']:
+            for name in ['init','size','render','missions','needsFrame','touch','back','paused','pcm','quiet','extra','today']:
                 assert 'Java_es_islaturbo_juego_Isla_'+name in elf
         print(abi,'OK')
 PY

@@ -2,7 +2,14 @@
 #include "malla.h"
 #include "aventura.h"
 namespace isla {
-constexpr Color paints[] = {0xff3826, 0xffbb0b, 0x14cfba, 0x2085ff, 0xa063ff, 0xff559d};
+// Las dos últimas pinturas son premios: oro por la medalla del circuito y arcoíris por las oleadas.
+constexpr Color paints[] = {0xff3826, 0xffbb0b, 0x14cfba, 0x2085ff, 0xa063ff, 0xff559d, 0xffc21a, 0xfdfdfd};
+constexpr int goldPaint = 6, rainbowPaint = 7;
+inline Color rainbow(float t) {
+    float h = t - floorf(t);
+    auto wave = [&](float shift) { return 255 * sat(fabsf(fmodf(h * 6 + shift, 6) - 3) - 1); };
+    return rgb(wave(0), wave(4), wave(2));
+}
 constexpr int NPAINT = sizeof(paints) / sizeof(Color);
 constexpr const char* cars[] = {"Rayo", "Montaña", "Combi"};
 struct CarModel {

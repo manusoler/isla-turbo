@@ -42,6 +42,28 @@ inline V trackNormal(V p) {
     V d{q.x - std::clamp(q.x, -20.f, 20.f), q.z - std::clamp(q.z, -20.f, 20.f)};
     return d;
 }
+// Punto del circuito a s metros del inicio de la recta de salida. El radio r elige el carril.
+inline float trackLength(float r = 20) {
+    return 160 + TAU * r;
+}
+inline void trackPoint(float s, float r, V& p, float& yaw) {
+    float side = 40 + r * PI * .5f;
+    s = fmodf(s, 4 * side);
+    if (s < 0)
+        s += 4 * side;
+    int k = std::min(3, int(s / side));
+    float u = s - k * side, rot = (k + 1) * PI * .5f;
+    V d = fwd(rot), q = track + fwd(k * PI * .5f) * (20 + r) - d * 20;
+    if (u <= 40) {
+        p = q + d * u;
+        yaw = wrap(rot);
+        return;
+    }
+    V center = q + d * 40 + d.right() * r;
+    rot += (u - 40) / r;
+    p = center - fwd(rot).right() * r;
+    yaw = wrap(rot);
+}
 class Island {
   public:
     Town town;

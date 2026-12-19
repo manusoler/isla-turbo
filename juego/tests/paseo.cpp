@@ -180,6 +180,7 @@ struct Route {
             fail("contador al reiniciar las estrellas");
         tap(Act::Door);
         tap(Act::Pause);
+        tap(Act::Games);
         tap(Act::Track);
         touch(Act::Go, 3, 0);
         for (int i = 0; i < 900 && g.mode == Mode::Play; ++i)

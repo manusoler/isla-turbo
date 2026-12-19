@@ -97,6 +97,7 @@ static void checkAdventure(Screen screen) {
     tap(g, Act::Play);
     check(g.armed(), "reactivar misiones");
     g.pause();
+    tap(g, Act::Games);
     tap(g, Act::Track);
     tick(g, .5f);
     tap(g, Act::Door);
@@ -169,6 +170,7 @@ static void earning() {
     check(g.unlocked(1) && g.unlocked(6) && g.stars() == 0,
           "Panda y Tiburón permanecen al reiniciar estrellas");
     tap(g, Act::Pause);
+    tap(g, Act::Games);
     tap(g, Act::Track);
     press(g, Act::Go);
     tick(g, 24, 30);

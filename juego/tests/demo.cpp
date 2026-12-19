@@ -195,6 +195,7 @@ struct Demo {
         advance(.35f);
         tap(Act::Pause);
         advance(.382f);
+        tap(Act::Games);
         tap(Act::Track);
         advance(.38f);
         down(Act::Go);

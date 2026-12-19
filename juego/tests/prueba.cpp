@@ -181,7 +181,8 @@ static void circuits(Game& g) {
         for (bool fast : {false, true}) {
             g.pause();
             g.save.fast = fast;
-            tap(g, Act::Track);
+            tap(g, Act::Games);
+    tap(g, Act::Track);
             float maxError = 0;
             press(g, Act::Go);
             int prev = 0;
@@ -310,6 +311,7 @@ static void soundTest() {
     INFO("Audio: el motor y los %d efectos se generan en local.", int(Effect::Count));
 }
 #include "retos.h"
+#include "modos.h"
 int main() {
     Game g;
     g.init();
@@ -343,5 +345,6 @@ int main() {
     earning();
     outfitTests();
     checkWardrobeGestures();
+    checkModes();
     INFO("Todas las pruebas han pasado.");
 }

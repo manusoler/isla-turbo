@@ -29,7 +29,7 @@ static void draw() {
 
 int main() {
     DisplayTest surface(960, 480, 0);
-    check(APP(init)(nullptr, nullptr, 0, 0), "inicio JNI");
+    check(APP(init)(nullptr, nullptr, 0, 0, 0, 0, 0, 0, 20000), "inicio JNI");
     APP(size)(nullptr, nullptr, 960, 480, 0, 0, 0, 0);
     surface.bind();
     draw();

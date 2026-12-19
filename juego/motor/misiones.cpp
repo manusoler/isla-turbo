@@ -173,7 +173,7 @@ void Game::spawn(Enemy& e, bool initial) {
         if (!free)
             continue;
         e.home = e.p = p;
-        e.hp = e.life();
+        e.hp = e.full = e.life();
         e.respawn = e.retreat = e.blink = 0;
         e.birth = initial ? 0 : .45f;
         e.angle = (location() - p).dir();
@@ -227,7 +227,7 @@ Goal Game::goal() const {
             if (!pass) {
                 if (hunt.guide >= 0 && hunt.guide < 3 && e.type != hunt.guide)
                     continue;
-                if (hunt.guide < 0 && q.stars() < 3 && q.complete(e.type))
+                if (hunt.guide < 0 && q.done(e.type))
                     continue;
             }
             float d = (e.p - location()).len2();
@@ -281,7 +281,7 @@ void Game::damage(Enemy& e, int amount) {
         return;
     }
     e.hp = 0;
-    e.respawn = hunt.rng.range(9.f, 15.f);
+    e.respawn = e.wave ? 1.e9f : hunt.rng.range(9.f, 15.f);
     particles(center, 16, false, monsterColor[e.type]);
     particles(center, 9, false);
     hunt.streak = hunt.streakTime > 0 ? hunt.streak + 1 : 1;
@@ -289,6 +289,8 @@ void Game::damage(Enemy& e, int amount) {
     hunt.lastType = e.type;
     sound(Effect::Pop);
     int& count = q.count[e.type];
+    const int round = q.rounds();
+    const bool pending = !q.done(e.type);
     count = std::min(count + 1, 16383);
     dirty = true;
     if (count == goals[e.type]) {
@@ -299,7 +301,19 @@ void Game::damage(Enemy& e, int amount) {
         tell(label, 0xffdd31, 3.8f);
         if (hunt.guide == e.type)
             hunt.guide = -1;
+    } else if (q.rounds() > round) {
+        // Con la primera ronda superada, cada ronda nueva trae monstruos más rápidos.
+        particles(at(child, 1.83f), 46, false);
+        sound(Effect::Upgrade);
+        tell("¡Ronda " + std::to_string(round + 1) + " superada!", 0xffdd31, 3.8f);
+        if (hunt.guide == e.type)
+            hunt.guide = -1;
+    } else if (round > 0 && pending && q.done(e.type)) {
+        tell("¡" + string(names[e.type]) + " completados!", monsterColor[e.type], 2.6f);
+        if (hunt.guide == e.type)
+            hunt.guide = -1;
     }
+    scored(e.type);
 }
 void Game::attack() {
     if (!armed() || mode != Mode::Play || hunt.delay > 0)
@@ -377,7 +391,10 @@ void Game::updateHunt(float dt) {
                  d.item == Weapon::Laser ? aqua : 0xff9ee9, 2.4f);
         }
     }
-    if (h.shields < 3 && h.regen <= 0) {
+    const bool waves = arena();
+    // Cada ronda superada acelera un poco a los monstruos del paseo libre.
+    const float hurry = 1 + .1f * std::min(q.rounds(), 6);
+    if (h.shields < 3 && h.regen <= 0 && !waves) {
         h.shields++;
         h.regen = 2.1f;
     }
@@ -385,6 +402,8 @@ void Game::updateHunt(float dt) {
     for (size_t k = 0; k < h.enemies.size(); k++) {
         auto& e = h.enemies[k];
         if (!e.alive()) {
+            if (e.wave)
+                continue;
             e.respawn -= dt;
             if (e.respawn <= 0)
                 spawn(e, false);
@@ -393,13 +412,17 @@ void Game::updateHunt(float dt) {
         e.blink = std::max(0.f, e.blink - dt);
         e.birth = std::max(0.f, e.birth - dt);
         e.retreat = std::max(0.f, e.retreat - dt);
+        if (e.wave && e.birth > .45f)
+            continue; // Aún no ha aparecido.
+        e.detour = std::max(0.f, e.detour - dt);
         V d = location() - e.p;
         if (d.len2() > sq(68.f))
             continue;
         float dist = d.len();
         V forward = d.unit(), toward = forward;
-        float stride = e.type == 0 ? 1.99f : e.type == 1 ? 2.54f : 1.61f;
-        bool chase = armed() && dist < (e.type == 1 ? 25.f : 21.5f) && (child - e.home).len() < 38;
+        float stride = (e.type == 0 ? 1.99f : e.type == 1 ? 2.54f : 1.61f) * (e.wave ? e.pace : hurry);
+        bool chase =
+            armed() && (e.wave || (dist < (e.type == 1 ? 25.f : 21.5f) && (child - e.home).len() < 38));
         if (e.retreat > 0) {
             toward = -forward;
             stride = 4.88f;
@@ -414,7 +437,10 @@ void Game::updateHunt(float dt) {
                     e.retreat = .918f;
                     sound(Effect::Shield);
                     particles(at(child, 1.12f), 8, false, aqua);
-                    if (!h.shields) {
+                    if (!h.shields && waves) {
+                        trial.failed = true;
+                        h.shieldTime = 9;
+                    } else if (!h.shields) {
                         h.shields = 3;
                         h.shieldTime = 5.1f;
                         if (h.noticeTime <= 0)
@@ -449,7 +475,7 @@ void Game::updateHunt(float dt) {
         if (walking)
             avoid(child, 1.23f);
         avoid(car, 2.99f);
-        if (save.traffic)
+        if (busy())
             for (auto& t : traffic)
                 avoid(t.p, 2.93f);
         for (size_t i = 0; i < h.enemies.size(); i++)
@@ -465,7 +491,23 @@ void Game::updateHunt(float dt) {
             }
             return false;
         };
-        if (!move(delta)) {
+        if (move(delta)) {
+        } else if (e.wave) {
+            // En las oleadas rodean bancos y fuentes. Mantienen el lado elegido mientras dure
+            // el rodeo para no quedarse dudando delante del obstáculo.
+            const float length = delta.len(), heading = delta.dir();
+            if (e.detour <= 0)
+                e.lean = k % 2 ? 1 : -1;
+            e.detour = 1.2f;
+            bool moved = false;
+            for (int attempt = 0; attempt < 2 && !moved; attempt++) {
+                for (float turn : {.6f, 1.1f, 1.6f, 2.2f, 2.8f})
+                    if ((moved = move(fwd(heading + e.lean * turn) * length)))
+                        break;
+                if (!moved)
+                    e.lean = -e.lean;
+            }
+        } else {
             bool a = move({delta.x, 0}), b = move({0, delta.z});
             if (!a && !b)
                 move(delta.right() * (k % 2 ? 1.f : -1.f));

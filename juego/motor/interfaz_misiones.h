@@ -30,24 +30,25 @@ void Paint::huntHud() {
     auto& q = g.save.quest;
     Goal goal = g.goal();
     char str[100];
-    if (g.adventure()) {
+    if (g.adventure() && g.trial.kind == Event::None) {
         float x = cx, y = s.T + 63;
         float w = std::min(s.R - s.L - 457.f, 478.f);
         round(x, y + 5, w, 75, 35, edge, 85);
         round(x, y, w, 75, 35, navy, 231);
         hot(Act::HuntMap, x, y, w, 82);
         int color = goal.valid() && goal.kind < 3 ? goal.kind : 0;
-        while (color < 2 && q.complete(color) && goal.kind >= 3)
+        while (color < 2 && q.done(color) && goal.kind >= 3)
             color++;
         bool scored = h.streakTime > 0 && h.lastType >= 0;
         if (scored)
             color = h.lastType;
         monster(x - w * .5f + 44, y, 24, color);
-        if (!scored && (goal.kind >= 3 || !goal.valid()))
+        if (!scored && (goal.kind >= 3 || !goal.valid()) && q.rounds() > 0)
+            std::snprintf(str, sizeof(str), "Ronda %d   %d/3", q.rounds() + 1, q.doneCount());
+        else if (!scored && (goal.kind >= 3 || !goal.valid()))
             std::snprintf(str, sizeof(str), "Misiones   %d/3", q.stars());
         else
-            std::snprintf(str, sizeof(str), "%s   %d/%d", names[color],
-                          std::min(q.count[color], goals[color]), goals[color]);
+            std::snprintf(str, sizeof(str), "%s   %d/%d", names[color], q.progress(color), q.need(color));
         text(x - 74, y, str, 26, white, 197);
         line({x + 43, y - 17}, {x + 43, y + 17}, 2, ice, 107, false);
         if (goal.valid()) {
@@ -61,8 +62,11 @@ void Paint::huntHud() {
             std::snprintf(str, sizeof(str), "%d m", int(delta.len() + .5f));
             text(x + 181, y, str, 25, white, 83);
         }
+    }
+    if (g.adventure()) {
         // Solo una baliza para no tapar el paisaje ni distraer en el circuito.
-        if (goal.valid() && goal.kind >= 3 && (goal.p - g.location()).len() < 55) {
+        if (g.trial.kind == Event::None && goal.valid() && goal.kind >= 3 &&
+            (goal.p - g.location()).len() < 55) {
             V p;
             if (g.camera.project(at(goal.p, 2.984f + .095f * sinf(g.time * 3)), p, s) && p.x > s.L + 211 &&
                 p.x < s.R - 228 && p.z > s.T + 122 && p.z < s.B - 147 &&
@@ -99,9 +103,9 @@ void Paint::huntHud() {
                         arc(p.x, p.z, radius, 6, a - .306f, a + .306f, navy, 218, 8);
                         arc(p.x, p.z, radius, 3, a - .306f, a + .306f, accent, 255, 8);
                     }
-                    if (e.life() > 1) {
-                        for (int k = 0; k < 2; k++) {
-                            float xx = p.x + (k ? 12 : -12);
+                    if (e.full > 1) {
+                        for (int k = 0; k < e.full; k++) {
+                            float xx = p.x + (k - (e.full - 1) * .5f) * 24;
                             round(xx, p.z - radius - 12, 22, 11, 4, navy);
                             if (k < e.hp)
                                 round(xx, p.z - radius - 12, 18, 7, 3, lemon);
@@ -166,18 +170,25 @@ void Paint::missions() {
     // El interruptor incluye un monstruo que sigue visible con la aventura desactivada.
     monster(mx + 30, cy + 275, 16, 1);
     round(x, cy + 3, 420, 634, 42, navy, 246);
-    text(x - 21, cy - 261, "Misiones", 48, white, 266);
+    if (q.rounds() > 0) {
+        // Con la primera ronda superada se muestra la ronda en curso.
+        text(x - 78, cy - 261, "Misiones", 44, white, 220);
+        round(x + 118, cy - 261, 138, 44, 21, lemon);
+        string label = "Ronda " + std::to_string(q.rounds() + 1);
+        text(x + 118, cy - 262, label.c_str(), 24, navy, 116);
+    } else
+        text(x - 21, cy - 261, "Misiones", 48, white, 266);
     for (int i = 0; i < 3; i++) {
         float y = cy - 168 + i * 96;
-        bool done = q.complete(i);
+        bool done = q.done(i);
         Color c = monsterColor[i];
         if (g.hunt.guide == i)
             round(x, y, 385, 89, 25, c);
         round(x, y, 379, 83, 23, done ? 0x155257 : 0x24446c);
         monster(x - 146, y, 30, i);
-        std::snprintf(str, sizeof(str), "%s   %d/%d", names[i], std::min(q.count[i], goals[i]), goals[i]);
+        std::snprintf(str, sizeof(str), "%s   %d/%d", names[i], q.progress(i), q.need(i));
         text(x + 9, y - 14, str, 26, white, 213);
-        text(x + 9, y + 15, upgrades[i], 22, done ? lemon : 0xbce7ff, 225);
+        text(x + 9, y + 15, upgrades[i], 22, q.complete(i) ? lemon : 0xbce7ff, 225);
         if (done)
             check(x + 151, y, 23, green);
         else
@@ -201,6 +212,7 @@ void Paint::missions() {
     }
     text(x, cy + 192,
          !q.enabled       ? "Monstruos desactivados"
+         : q.rounds() > 0 ? "Cada ronda trae monstruos más rápidos"
          : q.stars() == 3 ? "¡Has ganado el traje de oro!"
          : !q.owned       ? "Busca un arma a pie"
                           : "Toca una misión para seguirla",

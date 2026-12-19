@@ -1,8 +1,10 @@
-# Isla Turbo 2.1.1
+# Isla Turbo 2.2.0
 
 Un juego de coches y aventuras en 3D para Android. Se juega con el móvil en horizontal, sin conexión, sin cuentas, sin anuncios y sin compras.
 
 [Descargar el APK](IslaTurbo.apk) · [Ver una partida de 53 segundos](IslaTurbo.mp4) · [Guía de bolsillo en PDF](Guia-IslaTurbo.pdf)
+
+El vídeo y la guía en PDF corresponden a la versión 2.1.1. Los retos de la versión 2.2 se explican [más abajo](#retos).
 
 ## Instalar en el móvil
 
@@ -55,6 +57,21 @@ Las tres misiones avanzan a la vez. Los monstruos naranjas aguantan dos disparos
 
 ![Espada láser con ataque circular y botón para cambiar de arma.](juego/guia/espada.png)
 
+## Retos
+
+Pulsa **Retos** en la pantalla de inicio o en **Pausa**. Para dejar un reto, abre **Pausa → Paseo libre**.
+
+| Reto | Qué hay que hacer | Premio |
+| --- | --- | --- |
+| Circuito | Gana al coche fantasma, que corre al ritmo de la siguiente medalla. Bronce: menos de 30 s. Plata: menos de 19,50 s. Oro: menos de 12,80 s. | Pintura de oro con la medalla de oro |
+| Oleadas | Defiende la plaza de la fuente a pie. Cada oleada trae más monstruos, más rápidos y más resistentes. Termina cuando se gastan los tres escudos. | Pintura arcoíris al superar 5 oleadas |
+| Reto del día | Cambia cada día: recoger 8 gemas en coche, derrotar a monstruos de un color o usar solo un arma, todo contra el reloj. | Contador de retos conseguidos |
+
+- El **oro** pide el **Modo rápido** y tomar las curvas por dentro. Con el oro ganado, el fantasma corre a tu récord.
+- En las **oleadas** no hay coche donde refugiarse ni tráfico. Los escudos se recargan entre oleadas y los monstruos derrotados cuentan para las misiones. Hace falta haber encontrado un arma.
+- Cuando ya has conseguido el **reto del día**, puedes repetir otros de práctica.
+- Las **misiones siguen por rondas**. Al completar las tres empieza la ronda 2, que pide tres monstruos más de cada color, y así sucesivamente. En cada ronda los monstruos del paseo corren un poco más.
+
 ## Trajes y vehículos
 
 Pulsa **Trajes** en la pantalla de inicio o **Pausa → Trajes** durante el paseo. También se puede entrar desde el garaje. Hay 14 personajes en dos grupos.
@@ -92,7 +109,7 @@ Puedes ver todos los trajes, incluidos los que tienen candado. El borde amarillo
 
 ![Piloto, Panda, Astro, Dragón, Maga lunar, Robot, Tiburón y Piloto de oro.](juego/guia/personajes.png)
 
-Comienzas con **Piloto**. Además de los premios por misiones, puedes conseguir a **Panda** con 3 estrellas, a **Tiburón** con 12 y a **Astro** al completar una vuelta al circuito. En el **Garaje** puedes elegir entre tres vehículos y seis colores.
+Comienzas con **Piloto**. Además de los premios por misiones, puedes conseguir a **Panda** con 3 estrellas, a **Tiburón** con 12 y a **Astro** al completar una vuelta al circuito. En el **Garaje** puedes elegir entre tres vehículos y seis colores, más las dos pinturas que se ganan en los retos.
 
 ## Un paseo tranquilo
 
@@ -104,4 +121,4 @@ Comienzas con **Piloto**. Además de los premios por misiones, puedes conseguir 
 - Toca el minimapa para buscar las 24 estrellas. Puedes recogerlas andando o en coche. Cuando las tengas todas, pulsa **Más estrellas** en el mapa para volver a buscarlas sin perder los trajes ganados.
 - En **Pausa → Circuito**, mantén **Gas** para que el coche te ayude con las curvas. Pasa por las 12 puertas e intenta mejorar tu tiempo. Con **Pausa → Paseo libre** puedes volver a explorar.
 
-Las armas, las misiones, los trajes, las estrellas, el récord, el vehículo, el color y los ajustes se guardan en el móvil. Cada nuevo paseo empieza en la calle de la noria.
+Las armas, las misiones, los trajes, las estrellas, los récords de los retos, el vehículo, el color y los ajustes se guardan en el móvil. Cada nuevo paseo empieza en la calle de la noria.

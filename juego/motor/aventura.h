@@ -54,13 +54,30 @@ struct Adventure {
     bool has(Weapon weapon) const { return (owned & int(weapon)) != 0; }
     bool complete(int type) const { return count[type] >= goals[type]; }
     int stars() const { return complete(0) + complete(1) + complete(2); }
+    // Rondas: la primera pide 5, 10 y 7. Cada ronda siguiente pide tres monstruos más de cada color.
+    // Se calculan con los contadores acumulados, así que no ocupan sitio en el guardado.
+    static int total(int type, int rounds) { return rounds * goals[type] + 3 * rounds * (rounds - 1) / 2; }
+    int tier(int type) const {
+        int r = 0;
+        while (r < 60 && count[type] >= total(type, r + 1))
+            r++;
+        return r;
+    }
+    int rounds() const { return std::min({tier(0), tier(1), tier(2)}); }
+    int need(int type) const { return total(type, rounds() + 1) - total(type, rounds()); }
+    int progress(int type) const { return std::clamp(count[type] - total(type, rounds()), 0, need(type)); }
+    bool done(int type) const { return progress(type) >= need(type); }
+    int doneCount() const { return done(0) + done(1) + done(2); }
     uint64_t bits() const;
     void restore(uint64_t value);
 };
 struct Enemy {
     V p, home;
-    int type = 0, hp = 1;
-    float phase = 0, angle = 0, respawn = 0, blink = 0, retreat = 0, birth = 0;
+    int type = 0, hp = 1, full = 1;
+    float phase = 0, angle = 0, respawn = 0, blink = 0, retreat = 0, birth = 0, pace = 1;
+    bool wave = false; // Los de las oleadas persiguen siempre y no reaparecen.
+    float detour = 0;
+    int lean = 1;
     int life() const { return type == 2 ? 2 : 1; }
     bool alive() const { return respawn <= 0 && hp > 0; }
 };

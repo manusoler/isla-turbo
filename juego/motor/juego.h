@@ -2,9 +2,10 @@
 #include "vista.h"
 #include "modelos.h"
 #include "aventura.h"
+#include "extras.h"
 
 namespace isla {
-enum class Mode { Home, Play, Garage, Pause, Map, Finish };
+enum class Mode { Home, Play, Garage, Pause, Map, Finish, Games, Result };
 enum class Act {
     None,
     Play,
@@ -51,6 +52,12 @@ enum class Act {
     Color3,
     Color4,
     Color5,
+    Color6,
+    Color7,
+    Games,
+    Waves,
+    Daily,
+    Retry,
     Portrait0,
     PortraitLast = Portrait0 + outfitCount - 1
 };
@@ -90,6 +97,7 @@ struct Save {
     uint32_t stars = 0;
     int best = 0;
     Adventure quest;
+    Extras more;
     uint64_t bits() const;
     void restore(uint64_t value);
 };
@@ -162,11 +170,36 @@ struct Game {
     bool record = false, firstLap = false;
     V walkStick{}, walkCenter{};
     V location() const { return walking ? child : car; }
-    Color paint() const { return paints[save.color]; }
+    Color paint() const { return save.color == rainbowPaint ? rainbow(time * .35f) : paints[save.color]; }
+    // Retos: circuito con medallas y fantasma, oleadas y reto del día.
+    Trial trial;
+    Outcome outcome;
+    int today = 0, practiceSeed = 0, medalWon = 0;
+    float hintTime = 0;
+    string hint;
+    bool paintUnlocked(int i) const;
+    string paintRule(int i) const;
+    int medal() const { return medalFor(save.best); }
+    int ghostTicks() const;
+    bool ghost(V& p, float& angle) const;
+    bool arena() const { return trial.kind == Event::Waves; }
+    bool busy() const { return save.traffic && !arena(); }
+    Trial plan(int seed) const;
+    string describe(const Trial& t) const;
+    bool dailyDone() const { return today > 0 && save.more.dailyDay == (today & 0xffff); }
+    void startWaves();
+    void nextWave();
+    void startDaily();
+    void updateTrial(float dt);
+    void scored(int type);
+    void finishTrial(bool win);
+    void leaveTrial();
+    void drawTrial();
     int stars() const { return __builtin_popcount(save.stars); }
     bool down(Act a) const;
-    void init(uint64_t state = 0, uint64_t progress = 0);
-    bool adventure() const { return save.quest.enabled && lap < 0; }
+    void init(uint64_t state = 0, uint64_t progress = 0, const array<uint64_t, extraWords>& extra = {},
+              int day = 0);
+    bool adventure() const { return (save.quest.enabled || arena()) && lap < 0; }
     bool armed() const { return adventure() && walking && save.quest.equipped != Weapon::None; }
     void setupEnemies();
     void spawn(Enemy& e, bool initial);
