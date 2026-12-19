@@ -104,6 +104,70 @@ void Paint::trialBar() {
         text(x + w * .5f - 46, y, str, 22, white, 62);
     }
 }
+void Paint::coin(float x, float y, float r) {
+    disk(x, y, r, 0xb97a0e);
+    disk(x, y, r * .86f, 0xffc928);
+    disk(x, y, r * .62f, 0xffe27a);
+    star2(x, y, r * .42f, 0xd9950f);
+}
+// Tienda del garaje: el coche a la izquierda y el escaparate a la derecha.
+void Paint::shop() {
+    WardrobeLayout layout(s);
+    auto& more = g.save.more;
+    gradient(cx, s.T + 87, s.w, 190, edge, 94, 0);
+    round(cx, s.T + 64, 312, 71, 35, navy, 217);
+    text(cx, s.T + 63, "Tienda", 43, white, 268);
+    circleButton(Act::Back, s.R - 65, s.T + 65, 39);
+    char str[40];
+    std::snprintf(str, sizeof(str), "%d", more.coins);
+    round(s.L + 118, s.T + 66, 176, 66, 32, navy, 235);
+    coin(s.L + 72, s.T + 66, 22 + g.coinPop * 8);
+    text(s.L + 140, s.T + 66, str, 34, lemon, 96);
+    const float book = layout.album, bw = layout.bookWidth, h = layout.height;
+    round(book, layout.mid + 5, bw, h, 40, edge, 120);
+    round(book, layout.mid, bw, h, 40, 0x173b60, 251, navy);
+    const float top = layout.mid - h * .5f, rowH = (h - 16) / groupCount;
+    const float cw = (bw - 36) / 3;
+    for (int group = 0; group < groupCount; group++) {
+        float ry = top + 8 + group * rowH;
+        text(book - bw * .5f + 30, ry + 21, shopGroups[group], 22, group % 2 ? cyan : lemon, 200, 255, 0);
+        for (int k = 0; k < 3; k++) {
+            int i = group * 3 + k;
+            Act act = Act(int(Act::Item0) + i);
+            bool owned = more.owned & (1 << i), worn = more.worn[group] == k + 1;
+            bool cheap = more.coins >= shopItems[i].price;
+            float x = book + (k - 1) * cw, y = ry + 38 + (rowH - 44) * .5f;
+            float w = cw - 12, hh = rowH - 50;
+            hot(act, x, y, cw - 2, rowH - 44);
+            if (g.down(act))
+                y += 3;
+            round(x, y + 4, w + 1, hh + 1, 18, edge, 186);
+            if (worn)
+                round(x, y, w + 8, hh + 8, 21, lemon);
+            Color accent = group == 0 ? 0xff8a1f : group == 1 ? 0xff7fc0 : group == 2 ? 0x3dc8ff : 0xffc21a;
+            round(x, y, w, hh, 17, blend(slate, accent, owned ? .55f : .25f), 255, blend(navy, accent, owned ? .3f : .12f));
+            bool tall = hh > 74;
+            text(x, y - (tall ? 15 : 12), shopItems[i].name, tall ? 25 : 21, white, w - 16);
+            float ly = y + (tall ? 17 : 13);
+            if (worn) {
+                check(x - 36, ly, 15, lemon);
+                text(x + 12, ly, "Puesto", 20, lemon, w - 60);
+            } else if (owned) {
+                text(x, ly, "Poner", 20, ice, w - 20);
+            } else {
+                std::snprintf(str, sizeof(str), "%d", shopItems[i].price);
+                coin(x - 22, ly, 12);
+                text(x + 14, ly, str, 22, cheap ? lemon : 0x9fb3c8, 60);
+            }
+        }
+    }
+    // Bajo el coche: ayuda o aviso de monedas que faltan.
+    const float sx = layout.stage, sy = layout.mid + h * .5f - 40;
+    const char* note = g.hintTime > 0 ? g.hint.c_str() : "Gana monedas en retos, cofres y misiones";
+    float nw = std::min(width(note, 23) + 50, layout.plinthWidth);
+    round(sx, sy, nw, 52, 25, navy, 235);
+    text(sx, sy - 1, note, 23, g.hintTime > 0 ? lemon : ice, nw - 28);
+}
 void Paint::games() {
     rect(s.w * .5f, s.h * .5f, s.w, s.h, 0x071933, 170);
     float w = std::min(s.R - s.L - 30.f, 1010.f), h = std::min(s.B - s.T - 30.f, 620.f);

@@ -26,9 +26,87 @@ void Island::create() {
     circuit();
     beach();
     stunts();
+    prizes = homePrizes;
+    if (theme) {
+        scatter();
+        frost();
+    }
     for (auto p : prizes)
         if (!town.clear(p, 1.3f))
             INFO("Estrella cerca de obstáculo en %.1f, %.1f", p.x, p.z);
+}
+// Un punto es accesible si hay un pasillo recto y libre hasta el eje de la calle más cercana.
+bool Island::reachable(V p) const {
+    V q = p;
+    float bx = roundf((p.x - 30) / 60) * 60 + 30, bz = roundf((p.z - 30) / 60) * 60 + 30;
+    if (fabsf(p.x - bx) < fabsf(p.z - bz))
+        q.x = bx;
+    else
+        q.z = bz;
+    if (fabsf(q.x) > 152 || fabsf(q.z) > 152 || onCircuit(q))
+        return false;
+    int n = std::max(1, int((q - p).len() * 2));
+    for (int i = 0; i <= n; i++)
+        if (!town.clear(mix(p, q, float(i) / n), .7f))
+            return false;
+    return true;
+}
+// Isla Nevada: las 24 estrellas se reparten por aceras, jardines y playas, lejos unas de otras.
+void Island::scatter() {
+    Random pick;
+    pick.s = 90417;
+    int found = 0;
+    for (float spacing : {40.f, 30.f, 20.f})
+        for (int tries = 0; tries < 6000 && found < Nstars; tries++) {
+            V p{roundf(pick.range(-166, 166)), roundf(pick.range(-166, 166))};
+            if (onCircuit(p) || toRoad(p) < ROAD + 2 || !town.clear(p, 1.7f) || !reachable(p))
+                continue;
+            if (rampHeight(p) > 0 || (p - start).len() < 15 || p.len() < 36)
+                continue;
+            bool far = true;
+            for (int i = 0; i < found; i++)
+                far = far && (prizes[i] - p).len() > spacing;
+            for (auto old : homePrizes)
+                far = far && (old - p).len() > 9;
+            if (far)
+                prizes[found++] = p;
+        }
+    if (found < Nstars)
+        INFO("Isla Nevada: solo %d estrellas colocadas", found);
+}
+// Nieve: se repintan los vértices ya generados según su material y su tono.
+void Island::frost() {
+    auto blendTo = [](uint32_t c, int r, int g, int b, float k) {
+        int cr = c & 255, cg = (c >> 8) & 255, cb = (c >> 16) & 255;
+        cr = int(cr + (r - cr) * k), cg = int(cg + (g - cg) * k), cb = int(cb + (b - cb) * k);
+        return (c & 0xff000000u) | uint32_t(cr) | (uint32_t(cg) << 8) | (uint32_t(cb) << 16);
+    };
+    for (auto& s : scenes)
+        for (auto& v : s.mesh.vertices) {
+            uint32_t c = v.color;
+            int mat = c >> 24, r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+            if (mat == Hierba || mat == Arena)
+                c = blendTo(c, 240, 247, 255, .88f);
+            else if (mat == Mar)
+                c = blendTo(c, 166, 214, 238, .8f);
+            else if (mat == Lejano)
+                c = blendTo(c, 236, 244, 255, .7f);
+            else if (mat == Nube)
+                c = blendTo(c, 214, 222, 236, .5f);
+            else if (mat == Baldosa)
+                c = blendTo(c, 238, 244, 252, .62f); // Aceras y plazas nevadas.
+            else if (mat == Asfalto)
+                c = blendTo(c, 176, 190, 212, .3f);
+            else if ((mat == Mate || mat == Pintura) && v.ny > 100 && v.p.y > 2.2f)
+                c = blendTo(c, 244, 249, 255, .9f); // Nieve en tejados, toldos y copas.
+            else if ((mat == Mate || mat == Pintura) && g > r + 22 && g > b + 22)
+                c = blendTo(c, 226, 242, 240, .6f); // Árboles y setos escarchados.
+            else if (mat == Mate && r > 200 && g > 150 && b < 175 && r - b > 70 && v.p.y < .2f)
+                c = blendTo(c, 240, 247, 255, .85f); // Arena de la orilla.
+            else if (mat != Luz && mat != Texto && mat != Linea)
+                c = blendTo(c, 205, 224, 255, .1f);
+            v.color = c;
+        }
 }
 void Island::surroundings() {
     auto& m = tile({}, -1);

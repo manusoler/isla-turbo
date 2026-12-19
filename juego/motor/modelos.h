@@ -17,6 +17,7 @@ struct CarModel {
     Color paint = paints[0];
     float steer = 0, wheel = 0;
     bool brake = false, back = false, simple = false;
+    int rims = 0; // Llantas de la tienda: 1, rosas; 2, neón; 3, oro.
 };
 void vehicle(Mesh& m, CarModel car);
 void gadget(Mesh& m, Weapon w, bool upgrade = false);

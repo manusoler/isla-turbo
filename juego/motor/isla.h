@@ -12,11 +12,13 @@ constexpr V track{-90, 90}, fountain{0, 0};
 constexpr float wheelYaw = 35 * DEG;
 constexpr V start{33.55f, 125};
 constexpr int Nstars = 24;
-constexpr array<V, Nstars> prizes{{{33.55f, 101}, {33.55f, 46}, {57, 72},       {1, 133},    {116, 109},
+constexpr array<V, Nstars> homePrizes{{{33.55f, 101}, {33.55f, 46}, {57, 72},       {1, 133},    {116, 109},
                                    {165, 79},     {93.55f, 3},  {153.55f, -66}, {120, -143}, {64, -167},
                                    {-33, -133},   {-91, -108},  {-125, -63},    {-166, 4},   {-117, 32},
                                    {0, -66},      {-87, -28},   {13, 2},        {-30, 66},   {-65, 50},
                                    {-129, 103},   {-94, 165},   {-166, -150},   {-46, -169}}};
+// Estrellas de la isla actual. Isla Nevada reparte las suyas al crearse.
+inline array<V, Nstars> prizes = homePrizes;
 constexpr int NCHECK = 12;
 // Vueltas en sentido horario, con dos puertas por recta y una en cada curva.
 constexpr array<V, NCHECK> checks{{{-103, 50},
@@ -108,6 +110,15 @@ class Island {
     void fair(Mesh& m);
     void beach();
     void stunts();
+    void frost();
+    void scatter();
+
+  public:
+    // Tema del paisaje: 0, Isla Turbo; 1, Isla Nevada.
+    int theme = 0;
+    bool reachable(V p) const;
+
+  private:
     void lamp(Mesh& m, V p, float rot);
     void tree(Mesh& m, V p, float h, int type);
     void hedge(Mesh& m, V p, float w, float l);

@@ -154,6 +154,8 @@ struct Paint {
     void medal(float x, float y, float r, int level);
     void gem(float x, float y, float r, Color c);
     void trialBar();
+    void coin(float x, float y, float r);
+    void shop();
     void games();
     void result();
     void missions();
@@ -282,6 +284,18 @@ void Paint::icon(Act act, float x, float y, float r, Color color, Color bg) {
             arc(x + .6f * r, y - .38f * r, .3f * r, .15f * r, 0, PI, color, 255, 10);
             box(0, .42f, .24f, .5f, .05f, color);
             box(0, .76f, .92f, .22f, .09f, color);
+            break;
+        case Act::Shop:
+            disk(x, y, r, color);
+            disk(x, y, r * .72f, bg);
+            star2(x, y, r * .5f, color);
+            break;
+        case Act::Ferry:
+            // Barco: casco, cabina y chimenea.
+            tri(pt(-1.05f, .1f), pt(1.05f, .1f), pt(.7f, .75f), color);
+            tri(pt(-1.05f, .1f), pt(.7f, .75f), pt(-.7f, .75f), color);
+            box(-.1f, -.25f, .95f, .5f, .1f, color);
+            box(.15f, -.75f, .26f, .5f, .06f, color);
             break;
         case Act::Race:
             // Bandera a cuadros.
@@ -442,6 +456,8 @@ void Paint::garage() {
     pill(Act::OutfitsTab, s.L + 134, s.T + 66, 199, 70, g.outfits ? "Coches" : "Trajes", white, ice, navy,
          true, 29);
     circleButton(Act::Back, s.R - 65, s.T + 65, 39);
+    if (!g.outfits)
+        pill(Act::Shop, s.L + 134, s.T + 152, 199, 66, "Tienda", 0xffed57, 0xffbb1a, navy, true, 28);
     if (g.outfits) {
         wardrobe();
         return;
@@ -561,6 +577,21 @@ void Paint::minimap(float x, float y, float w, bool full) {
         disk(q.x, q.z, full ? 13 : 7, white);
         disk(q.x, q.z, full ? 9 : 5, blue);
     }
+    if (full && !g.hunt.map)
+        for (int i = 0; i < chestCount; i++) {
+            if (!(g.save.more.chests & (1 << i))) {
+                V q = project(g.chestSpots[i]);
+                round(q.x, q.z, 22, 17, 4, navy);
+                round(q.x, q.z, 17, 12, 3, 0xb06a2c);
+                round(q.x, q.z, 5, 12, 1, 0xffc21a);
+            }
+            if (!(g.save.more.keysTaken & (1 << i))) {
+                V q = project(g.keySpots[i]);
+                disk(q.x, q.z, 9, navy);
+                disk(q.x, q.z - 2, 5, 0xffc21a);
+                round(q.x, q.z + 4, 3, 8, 1, 0xffc21a);
+            }
+        }
     // Rampas en las que aún no se ha saltado.
     for (int i = 0; i < rampCount; i++)
         if (!(g.save.more.jumps & (1 << i))) {
@@ -611,6 +642,10 @@ void Paint::play() {
     star2(x - 43, y + 98, 21 + g.pop * 12, orange, -.131f);
     star2(x - 43, y + 97, 18 + g.pop * 12, lemon, -.131f);
     text(x + 16, y + 98, str, 26, white, 88);
+    std::snprintf(str, sizeof(str), "%d", g.save.more.coins);
+    round(x + 138, y + 98, 112, 51, 24, navy, 225);
+    coin(x + 108, y + 98, 15 + g.coinPop * 9);
+    text(x + 152, y + 98, str, 24, g.coinPop > 0 ? lemon : white, 60);
     circleButton(Act::Pause, s.R - 69, s.T + 68, 42);
     circleButton(Act::Cam, s.R - 172, s.T + 68, 39);
     if (g.lap >= 0) {
@@ -806,7 +841,14 @@ void Paint::map() {
     minimap(x, cy, 613, true);
     circleButton(Act::Back, s.R - 67, s.T + 68, 39);
     x = cx + 319;
-    text(x, cy - 188, "Isla Turbo", 58, white, 341);
+    text(x, cy - 188, islandNames[g.save.more.island], 58, white, 341);
+    {
+        auto& more = g.save.more;
+        char info[60];
+        std::snprintf(info, sizeof(info), "Cofres %d/%d   ·   Llaves %d", __builtin_popcount(more.chests), chestCount,
+                      more.keys);
+        text(x, cy - 146, info, 21, ice, 330);
+    }
     if (g.lap < 0)
         pill(Act::MapTab, x, cy + 283, 292, 64, "Misiones", white, ice, navy, true, 29);
     char str[50];
@@ -819,10 +861,22 @@ void Paint::map() {
         string label = "Récord  " + tiempo(g.save.best);
         text(x, cy - 29, label.c_str(), 29, cyan, 319);
     }
-    if (g.lap >= 0)
+    if (g.lap >= 0 || g.trial.kind != Event::None)
         pill(Act::QuitTrack, x, cy + 63, 308, 83, "Paseo libre", white, ice, navy);
-    else
-        pill(Act::Track, x, cy + 63, 308, 83, "Circuito", white, ice, navy);
+    else if (g.ferryOpen())
+        pill(Act::Ferry, x, cy + 63, 308, 83, g.snowy() ? "A Isla Turbo" : "A Isla Nevada", 0x8ff3ff, 0x4fc3f0, navy,
+             true, 30);
+    else {
+        // El ferry se abre con doce estrellas a la vez.
+        pill(Act::Ferry, x, cy + 63, 308, 83, "Ferry: 12 estrellas", 0x8094ac, 0x637b93, white, true, 26);
+        disk(x + 132, cy + 36, 19, navy);
+        lock(x + 132, cy + 36, 11, white, navy);
+    }
+    if (g.hintTime > 0) {
+        float hw = width(g.hint.c_str(), 24) + 50;
+        round(x, cy + 1, hw, 50, 24, navy, 245);
+        text(x, cy, g.hint.c_str(), 24, lemon, hw - 26);
+    }
     pill(Act::Play, x, cy + 183, 308, 90, "Seguir", 0xffeb51, 0xffba12, navy, true, 39);
 }
 void Paint::finish() {
@@ -879,6 +933,9 @@ void Game::interface() {
             break;
         case Mode::Games:
             p.games();
+            break;
+        case Mode::Shop:
+            p.shop();
             break;
         case Mode::Result:
             p.result();

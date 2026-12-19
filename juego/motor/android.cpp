@@ -43,6 +43,7 @@ JNI_METHOD(jlong, render)(JNIEnv*, jclass) {
     float delta = std::chrono::duration<float>(now - lastFrame).count();
     lastFrame = now;
     game->step(delta);
+    game->reloadGraphics(renderer);
     game->draw();
     renderer.frame(game->camera, game->screen, game->mobile, game->shadows, game->ui, game->time);
     if (!game->dirty)

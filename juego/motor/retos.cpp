@@ -227,6 +227,7 @@ void Game::updateTrial(float dt) {
             tell("¡Oleada " + std::to_string(t.wave) + " superada!", 0x8cf5c0, 2.4f);
         particles(at(child, 1.9f), 40, false);
         sound(Effect::Upgrade);
+        earn(2 + t.wave);
         hunt.shields = 3;
         t.rest = 3.1f;
     } else if (t.kind == Event::Boss) {
@@ -331,12 +332,14 @@ void Game::finishTrial(bool win) {
             more.taxiBest = std::min(t.done, 63);
             dirty = true;
         }
+        earn(4 * t.done);
         outcome.win = record;
         outcome.title = record ? "¡Nuevo récord!" : t.done ? "¡Buen servicio!" : "¡Casi!";
         outcome.big = t.done == 1 ? "1 pasajero" : std::to_string(t.done) + " pasajeros";
         outcome.detail = "Récord: " + std::to_string(more.taxiBest) + "   ·   Cada viaje da tiempo extra";
     } else if (t.kind == Event::Race) {
         int place = racePlace();
+        earn(place == 1 ? 20 + 5 * t.level : 5);
         outcome.win = place == 1;
         outcome.big = std::to_string(place) + ".º de " + std::to_string(rivalCount + 1);
         if (place == 1) {
@@ -354,6 +357,7 @@ void Game::finishTrial(bool win) {
     } else if (t.kind == Event::Boss) {
         if (win) {
             more.bossWins = std::min(more.bossWins + 1, 15);
+            earn(30);
             dirty = true;
             outcome.title = "¡Jefe derrotado!";
             outcome.big = "Rey Gelatina";
@@ -374,6 +378,7 @@ void Game::finishTrial(bool win) {
                 more.dailyCount = std::min(more.dailyCount + 1, 1023);
                 dirty = true;
             }
+            earn(t.practice ? 5 : 20);
             outcome.title = t.practice ? "¡Práctica superada!" : "¡Reto conseguido!";
             outcome.detail = "Retos del día conseguidos: " + std::to_string(more.dailyCount);
         } else {
@@ -516,6 +521,7 @@ void Game::stunt(float dt) {
         tilt = mix(tilt, std::clamp(lift * .035f, -.3f, .3f), follow(8, dt));
         if (carHeight - level(car) > 2.5f && lastRamp >= 0 && !(save.more.jumps & (1 << lastRamp))) {
             save.more.jumps |= 1 << lastRamp;
+            earn(10);
             dirty = true;
             pop = .587f;
             sound(Effect::Collect);
@@ -563,6 +569,63 @@ void Game::drawTrial() {
             m.rod({0, 5.4f, 0}, {0, 20, 0}, .16f, .04f, 0xffe9a8, 5, Luz, false);
         }
     m.pose = {};
+    if (mode == Mode::Play || mode == Mode::Pause)
+        for (int i = 0; i < chestCount; i++) {
+            V k = keySpots[i], c = chestSpots[i];
+            if (!(save.more.keysTaken & (1 << i)) && (k - location()).len2() < sq(90.f)) {
+                // Llave dorada que gira, con un haz de luz para verla desde lejos.
+                m.pose = Pose{at(k, 1.25f + .15f * sinf(time * 2.6f + i))}.yaw(time * 2.2f).roll(.5f);
+                m.rod({0, .28f, 0}, {0, .3f, 0}, .3f, .3f, 0xffc21a, 12, Oro);
+                m.cylinder({0, .29f, 0}, .17f, .07f, 0x7a5a12, 10);
+                m.rod({0, .05f, 0}, {0, -.62f, 0}, .07f, .07f, 0xffc21a, 6, Oro);
+                m.box({.13f, -.5f, 0}, {.2f, .09f, .09f}, 0xffc21a, Oro);
+                m.box({.1f, -.32f, 0}, {.14f, .09f, .09f}, 0xffc21a, Oro);
+                m.pose = Pose{at(k, 0)};
+                m.rod({0, 2.6f, 0}, {0, 16, 0}, .12f, .03f, 0xffe9a8, 5, Luz, false);
+                shadows.ground(at(k, .21f), .9f, .9f, 0x19142f, Sombra);
+            }
+            if ((c - location()).len2() > sq(90.f))
+                continue;
+            const bool open = save.more.chests & (1 << i);
+            m.pose = Pose{at(c, level(c))}.yaw(i * 1.3f);
+            m.box({0, .42f, 0}, {1.5f, .84f, 1.f}, open ? 0x7a5230 : 0x9a5a26);
+            for (float s : {-1.f, 1.f})
+                m.box({s * .62f, .42f, 0}, {.14f, .88f, 1.04f}, 0xffc21a, Oro);
+            Pose base = m.pose;
+            m.pose = base.moved({0, .84f, .5f}).pitch(open ? 1.9f : 0);
+            m.roundBox({0, .2f, -.5f}, {1.54f, .4f, 1.04f}, .16f, open ? 0x7a5230 : 0xb06a2c);
+            for (float s : {-1.f, 1.f})
+                m.box({s * .62f, .2f, -.5f}, {.15f, .44f, 1.08f}, 0xffc21a, Oro);
+            m.pose = base;
+            if (!open) {
+                m.box({0, .72f, -.53f}, {.3f, .34f, .08f}, 0xffd544, Oro);
+                m.pose = Pose{at(c, 0)};
+                if (save.more.keys > 0)
+                    m.rod({0, 2.4f, 0}, {0, 14, 0}, .12f, .03f, 0x9fe8ff, 5, Luz, false);
+            } else {
+                m.ball({0, .8f, 0}, {.55f, .22f, .35f}, 0xffd02e, 8, 4, Oro);
+            }
+            shadows.ground(at(c, .21f), 2.3f, 1.8f, 0x19142f, Sombra);
+        }
+    m.pose = {};
+    if (snowy() && mode != Mode::Home && mode != Mode::Garage) {
+        // Copos alrededor de la cámara. Cada uno cae en su columna y vuelve a empezar arriba.
+        V3 eye = camera.p;
+        for (int i = 0; i < 150; i++) {
+            float a = i * 12.9898f, b = i * 78.233f;
+            float fx0 = sinf(a) * 43758.547f, fz0 = sinf(b) * 24634.633f, fy0 = sinf(a + b) * 13758.21f;
+            fx0 -= floorf(fx0), fz0 -= floorf(fz0), fy0 -= floorf(fy0);
+            float fall = fy0 * 16 - time * (1.6f + fx0);
+            fall -= floorf(fall / 16) * 16;
+            V3 p{floorf(eye.x / 36) * 36 + fx0 * 36, fall, floorf(eye.z / 36) * 36 + fz0 * 36};
+            // Elegir la copia más cercana de la columna para rodear siempre a la cámara.
+            p.x += roundf((eye.x - p.x) / 36) * 36 + .8f * sinf(time + i);
+            p.z += roundf((eye.z - p.z) / 36) * 36;
+            float r = .08f + .07f * fz0;
+            m.tri(p + V3{-r, 0, 0}, p + V3{r, 0, 0}, p + V3{0, r * 1.7f, 0}, white, Luz);
+            m.tri(p + V3{0, 0, -r}, p + V3{0, 0, r}, p + V3{0, r * 1.7f, 0}, white, Luz);
+        }
+    }
     if (t.kind == Event::Taxi) {
         V p = t.stop;
         Color c = t.aboard ? 0x4dffa6 : 0xffdd31;

@@ -95,6 +95,8 @@ void Game::init(uint64_t state, uint64_t progress, const array<uint64_t, extraWo
     for (int i = 0; i < extraWords; i++)
         save.more.restore(i, extra[i]);
     today = day;
+    land.theme = save.more.island;
+    landChanged = false;
     trial = {};
     outcome = {};
     medalWon = 0;
@@ -113,6 +115,7 @@ void Game::init(uint64_t state, uint64_t progress, const array<uint64_t, extraWo
             announced |= 1u << i;
     land.create();
     populate();
+    hide();
     reset();
     setupEnemies();
     switchMode(Mode::Home);
@@ -123,6 +126,124 @@ void Game::resetGraphics(Render& r) {
         land.create();
     if (!r.init(land))
         INFO("No se pudo iniciar OpenGL");
+    landChanged = false;
+}
+// Tras viajar de isla hay que volver a subir el paisaje a la tarjeta gráfica.
+void Game::reloadGraphics(Render& r) {
+    if (!landChanged)
+        return;
+    if (land.scenes.empty() || land.scenes.front().mesh.indices.empty())
+        land.create();
+    r.reload(land);
+    landChanged = false;
+}
+void Game::earn(int coins) {
+    if (coins <= 0)
+        return;
+    save.more.coins = std::min(save.more.coins + coins, 16383);
+    coinPop = .5f;
+    dirty = true;
+}
+void Game::buy(int item) {
+    auto& more = save.more;
+    const int group = item / 3, slot = item % 3 + 1;
+    if (!(more.owned & (1 << item))) {
+        int price = shopItems[item].price;
+        if (more.coins < price) {
+            int missing = price - more.coins;
+            hint = missing == 1 ? "Te falta 1 moneda" : "Te faltan " + std::to_string(missing) + " monedas";
+            hintTime = 2.4f;
+            sound(Effect::Bump);
+            return;
+        }
+        more.coins -= price;
+        more.owned |= 1 << item;
+        more.worn[group] = slot;
+        sound(Effect::Upgrade);
+    } else {
+        // Tocar lo que ya llevas puesto lo quita.
+        more.worn[group] = more.worn[group] == slot ? 0 : slot;
+        sound(group == 2 && more.worn[group] ? Effect(int(Effect::Horn1) + slot - 1) : Effect::Color);
+    }
+    dirty = true;
+}
+// Seis llaves y seis cofres escondidos dentro de las manzanas, lejos de la calzada.
+void Game::hide() {
+    Random pick;
+    pick.s = 5521;
+    int found = 0;
+    V spots[2 * chestCount];
+    for (float spacing : {70.f, 50.f, 30.f})
+        for (int tries = 0; tries < 8000 && found < 2 * chestCount; tries++) {
+            V p{roundf(pick.range(-160, 160)), roundf(pick.range(-160, 160))};
+            if (onCircuit(p) || toRoad(p) < ROAD + 9 || p.len() < 40 || !land.town.clear(p, 1.6f) ||
+                !land.reachable(p))
+                continue;
+            bool far = true;
+            for (int i = 0; i < found; i++)
+                far = far && (spots[i] - p).len() > spacing;
+            for (auto star : homePrizes)
+                far = far && (star - p).len() > 7;
+            for (auto& d : pickups)
+                far = far && (d.p - p).len() > 8;
+            if (far)
+                spots[found++] = p;
+        }
+    for (int i = 0; i < chestCount; i++) {
+        keySpots[i] = spots[2 * i];
+        chestSpots[i] = spots[2 * i + 1];
+    }
+}
+// Llaves y cofres solo se cogen a pie.
+void Game::treasure() {
+    auto& more = save.more;
+    if (!walking)
+        return;
+    for (int i = 0; i < chestCount; i++) {
+        if (!(more.keysTaken & (1 << i)) && (child - keySpots[i]).len2() < sq(1.9f)) {
+            more.keysTaken |= 1 << i;
+            more.keys++;
+            dirty = true;
+            sound(Effect::Pickup);
+            particles(at(keySpots[i], 1.3f), 22, false, 0xffd02e);
+            tell("¡Una llave! Busca un cofre", 0xffdd31, 2.6f);
+        }
+        if ((more.chests & (1 << i)) || (child - chestSpots[i]).len2() > sq(2.5f))
+            continue;
+        if (!more.keys) {
+            if (hunt.noticeTime <= 0)
+                tell("Necesitas una llave", 0xff9ee9, 1.8f);
+            continue;
+        }
+        more.keys--;
+        more.chests |= 1 << i;
+        bool last = more.chests == (1 << chestCount) - 1;
+        earn(last ? 140 : 40);
+        pop = .587f;
+        sound(last ? Effect::Finish : Effect::Upgrade);
+        particles(at(chestSpots[i], 1.4f), last ? 90 : 44, false);
+        tell(last ? "¡Todos los cofres!  +140 monedas" : "¡Cofre abierto!  +40 monedas", 0xffdd31, 3);
+    }
+}
+// Ferry entre Isla Turbo e Isla Nevada. Cada isla guarda sus propias estrellas.
+void Game::travel() {
+    auto& more = save.more;
+    lap = -1;
+    leaveTrial();
+    std::swap(save.stars, more.stars2);
+    more.island ^= 1;
+    land.theme = more.island;
+    land.create();
+    landChanged = true;
+    taxiStops.clear();
+    celebration = 0;
+    hintTime = 0;
+    reset();
+    setupEnemies();
+    dirty = true;
+    switchMode(Mode::Play);
+    sound(Effect::Finish);
+    tell(string("¡Bienvenido a ") + islandNames[more.island] + "!", 0xffdd31, 3.4f);
 }
 void Game::resize(Screen s) {
     screen = s;
@@ -448,8 +569,9 @@ void Game::drive(float dt) {
     if (toRoad(car) > ROAD + .51f && (!onCircuit(car) || fabsf(trackNormal(car).len() - 20) > 8.22f))
         limit *= .752f;
     brakeLamp = brake && speed > -.064f;
+    const bool ice = snowy(); // En la nieve se frena y se gira con más calma.
     if (brake && speed > .04f) {
-        speed = approach(speed, 0, dt * 22.2f);
+        speed = approach(speed, 0, dt * (ice ? 10.f : 22.2f));
         reverseDelay = .162f;
     } else if (brake && reverseDelay > 0) {
         speed = 0;
@@ -477,7 +599,7 @@ void Game::drive(float dt) {
     bool help = assistTime > 0 && gas;
     if (help)
         turn = std::clamp(desired * 2.01f, -1.f, 1.f);
-    steer = mix(steer, turn, follow(turn ? 9.425f : 13.84f, dt));
+    steer = mix(steer, turn, follow(ice ? (turn ? 4.4f : 5.6f) : turn ? 9.425f : 13.84f, dt));
     float mag = fabsf(speed);
     float rate = std::min(1.776f, .401f + mag * .164f);
     if (save.fast)
@@ -516,6 +638,16 @@ void Game::drive(float dt) {
     car += fwd(yaw) * (speed * dt);
     collide(dt);
     stunt(dt);
+    // Estela comprada en la tienda.
+    if (int trail = save.more.worn[0]; trail && mag > 5 && !flying && rng.range() < dt * 34 && fx.size() < 200) {
+        constexpr Color fire[] = {0xff682f, 0xffb13a, 0xffe635};
+        Color c = trail == 1 ? fire[rng.pick(3)] : trail == 2 ? 0xffe635 : rainbow(time * 1.3f + rng.range(0, .2f));
+        float life = rng.range(.45f, .8f);
+        V side = fwd(yaw).right() * rng.range(-.7f, .7f);
+        fx.push_back({at(car - fwd(yaw) * 2.3f + side, carHeight + rng.range(.25f, .6f)),
+                      V3{rng.range(-.4f, .4f), rng.range(.3f, 1.3f), rng.range(-.4f, .4f)}, c, life, life,
+                      trail == 2 ? rng.range(.16f, .26f) : rng.range(.1f, .2f), rng.range(-6, 6), true});
+    }
     skid = mix(skid, sat((fabsf(steer) * mag - 11.71f) / 7.343f + (brake && speed > 6 ? .67f : 0)),
                follow(12, dt));
     if ((skid > .24f || (toRoad(car) > 8 && mag > 7.3f && !onCircuit(car))) && rng.range() < dt * 17.f) {
@@ -548,6 +680,7 @@ void Game::rewards(float dt) {
         dirty = true;
         particles(at(prizes[j], 1.702f), 26, false, 0xffdd37);
         pop = .587f;
+        earn(3);
         if (save.stars == ALL_STARS) {
             celebration = 3.1f;
             sound(Effect::Finish);
@@ -555,6 +688,7 @@ void Game::rewards(float dt) {
         } else
             sound(Effect::Collect);
     }
+    treasure();
     if (lap < 0 || walking)
         return;
     if (racing() && trial.rest > 0)
@@ -584,6 +718,7 @@ void Game::rewards(float dt) {
                 dirty = true;
             }
             medalWon = medal() > before ? medal() : 0;
+            earn(5 + 10 * medalWon);
             announced |= 1u << 2; // El podio ya anuncia a Astro al acabar la primera vuelta.
             sound(Effect::Finish);
             particles(at(car, 1.44f), 108, false);
@@ -629,6 +764,12 @@ void Game::back() {
             reset();
             switchMode(Mode::Play);
             break;
+        case Mode::Shop: {
+            Mode keep = previous;
+            switchMode(Mode::Garage);
+            previous = keep;
+            break;
+        }
         case Mode::Pause:
             switchMode(Mode::Play);
             break;
@@ -654,6 +795,13 @@ void Game::switchMode(Mode next) {
     interface();
 }
 void Game::perform(Act a) {
+    if (a >= Act::Item0 && a <= Act::ItemLast) {
+        if (mode == Mode::Shop) {
+            buy(int(a) - int(Act::Item0));
+            interface();
+        }
+        return;
+    }
     if (a >= Act::Portrait0 && a <= Act::PortraitLast) {
         if (mode == Mode::Garage && outfits) {
             outfitIndex = int(a) - int(Act::Portrait0);
@@ -802,7 +950,7 @@ void Game::perform(Act a) {
             return;
         case Act::Horn:
             if (hornTime <= 0) {
-                sound(Effect::Horn);
+                sound(Effect(int(Effect::Horn) + save.more.worn[2]));
                 hornTime = .517f;
             }
             return;
@@ -825,6 +973,19 @@ void Game::perform(Act a) {
             return;
         case Act::Daily:
             startDaily();
+            return;
+        case Act::Shop:
+            hintTime = 0;
+            switchMode(Mode::Shop);
+            break;
+        case Act::Ferry:
+            if (!ferryOpen()) {
+                hint = "Reúne " + std::to_string(ferryStars) + " estrellas para el ferry";
+                hintTime = 2.6f;
+                sound(Effect::Bump);
+                break;
+            }
+            travel();
             return;
         case Act::Race:
             startRace();
@@ -1004,7 +1165,9 @@ void Game::step(float dt) {
     menuTime += dt;
     clock += dt;
     hintTime = std::max(0.f, hintTime - dt);
-    if (mode == Mode::Play || mode == Mode::Home || mode == Mode::Garage || mode == Mode::Finish)
+    coinPop = std::max(0.f, coinPop - dt);
+    if (mode == Mode::Play || mode == Mode::Home || mode == Mode::Garage || mode == Mode::Finish ||
+        mode == Mode::Shop)
         time += dt;
     int steps = std::max(1, int(ceilf(dt * 100)));
     float delta = dt / steps;

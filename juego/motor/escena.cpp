@@ -5,7 +5,7 @@ void Game::view(float dt) {
     camera.aspect = screen.w / screen.h;
     camera.guard = 0;
     camera.offset = 0;
-    if (mode == Mode::Home || mode == Mode::Garage) {
+    if (mode == Mode::Home || mode == Mode::Garage || mode == Mode::Shop) {
         bool home = mode == Mode::Home;
         if (!home && outfits) {
             WardrobeLayout layout(screen);
@@ -23,6 +23,12 @@ void Game::view(float dt) {
                       (home ? 2.447f : 2.989f) + .078f * cosf(time * .416f));
         camera.aim = at(focus, home ? ty : ty - .483f);
         camera.fov = home ? 43.4f : 45.7f;
+        if (mode == Mode::Shop) {
+            // El coche a la izquierda y el escaparate a la derecha, como en el vestuario.
+            WardrobeLayout layout(screen);
+            camera.offset = layout.stage * 2.f / screen.w - 1.f;
+            camera.fov = 52;
+        }
         return;
     }
     V p = location();
@@ -88,6 +94,29 @@ static void carModel(Mesh& m, Mesh& sh, V pos, float yaw, float height, CarModel
     sh.pose = {};
     m.pose = {};
 }
+// Adorno del techo comprado en la tienda. Se dibuja en el espacio del coche.
+static void topperModel(Mesh& m, int topper, int type, float time) {
+    if (topper) {
+        m.pose = m.pose.moved({0, type == 0 ? 1.42f : 1.96f, .25f});
+        m.rod({0, -.2f, 0}, {0, .12f, 0}, .04f, .04f, 0x30384c, 5);
+        if (topper == 1) {
+            m.pose = m.pose.moved({0, .42f, 0}).yaw(time * 2.4f);
+            star(m, .34f);
+        } else if (topper == 2) {
+            m.pose = m.pose.moved({0, .12f, 0}).yaw(time * 1.6f);
+            m.tri({.05f, .82f, 0}, {-.24f, .34f, 0}, {.06f, .4f, 0}, 0xffe04a, Luz);
+            m.tri({-.05f, 0, 0}, {.24f, .48f, 0}, {-.06f, .42f, 0}, 0xffe04a, Luz);
+        } else {
+            m.cylinder({0, .2f, 0}, .3f, .14f, 0xffc21a, 12, Oro);
+            for (int k = 0; k < 6; k++) {
+                V3 u = at(fwd(k * TAU / 6) * .25f, .25f);
+                m.rod(u, u + Y * .24f, .09f, 0, 0xffd544, 5, Oro);
+                m.ball(u + Y * .24f, {.04f, .04f, .04f}, k % 2 ? 0xff4b6a : aqua, 6, 4, Luz);
+            }
+        }
+    }
+    m.pose = {};
+}
 void Game::decorate() {
     auto& m = mobile;
     // Noria, globos, pájaros y el surtidor del centro.
@@ -125,7 +154,7 @@ void Game::draw() {
     shadows.clear();
     ui.points.clear();
     auto& m = mobile;
-    bool showroom = mode == Mode::Home || mode == Mode::Garage;
+    bool showroom = mode == Mode::Home || mode == Mode::Garage || mode == Mode::Shop;
     if (mode == Mode::Garage && outfits) {
         m.pose = Pose{at(studio, .095f)};
         m.cylinder({}, 1.38f, .17f, 0x153768, 36);
@@ -136,10 +165,16 @@ void Game::draw() {
         shadows.ground(at(studio, .248f), 1.57f, 1.1f, 0x131638, Sombra);
     } else if (showroom) {
         float a = -2.398f + displayYaw + .151f * sinf(time * .443f);
-        carModel(m, shadows, studio, a, .015f, {save.type, paint(), .275f, 0}, 0, 0);
+        carModel(m, shadows, studio, a, .015f,
+                 {save.type, paint(), .275f, 0, false, false, false, save.more.worn[1]}, 0, 0);
+        m.pose = Pose{at(studio, .015f)}.yaw(a);
+        topperModel(m, save.more.worn[3], save.type, time);
     } else {
         carModel(m, shadows, car, yaw, carHeight,
-                 {save.type, paint(), steer * .426f, spin, brakeLamp, speed < -.15f}, roll, pitch + tilt);
+                 {save.type, paint(), steer * .426f, spin, brakeLamp, speed < -.15f, false, save.more.worn[1]}, roll,
+                 pitch + tilt);
+        m.pose = Pose{at(car, carHeight)}.yaw(yaw).roll(roll).pitch(pitch + tilt);
+        topperModel(m, save.more.worn[3], save.type, time);
         if (walking) {
             m.pose = Pose{at(child, level(child) + rampHeight(child))}.yaw(childYaw);
             Weapon weapon = armed() ? save.quest.equipped : Weapon::None;

@@ -48,7 +48,9 @@ class Render {
     void makePortraits();
 
   public:
+    float winter = 0; // 1 en Isla Nevada: cielo y bruma de invierno.
     bool init(Island& land);
+    void reload(Island& land);
     void frame(Camera cam, Screen s, const Mesh& m, const Mesh& shadows, const Canvas& ui, float time);
 };
 } // namespace isla

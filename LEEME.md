@@ -1,4 +1,4 @@
-# Isla Turbo 2.3.0
+# Isla Turbo 2.4.0
 
 Un juego de coches y aventuras en 3D para Android. Se juega con el móvil en horizontal, sin conexión, sin cuentas, sin anuncios y sin compras.
 
@@ -78,6 +78,30 @@ Pulsa **Retos** en la pantalla de inicio o en **Pausa**. Para dejar un reto, abr
 - Hay **seis rampas naranjas** repartidas por las calles (triángulos naranjas del mapa). Crúzalas con carrerilla para saltar y coger la estrella del aire. Con las seis se gana el traje **Nitro**.
 - Tras la primera ronda aparecen **monstruos nuevos**: el verde veloz (cinta roja) huye y solo se atrapa tocándolo con el coche; el morado con hélice vuela y cae con el láser; el naranja gordo aguanta tres golpes y se parte en dos pequeños.
 - Las **misiones siguen por rondas**. Al completar las tres empieza la ronda 2, que pide tres monstruos más de cada color, y así sucesivamente. En cada ronda los monstruos del paseo corren un poco más.
+
+## Monedas, tienda y cofres
+
+Casi todo da **monedas**, que se ven junto a las estrellas: 1 por monstruo, 3 por estrella, 10 por el primer salto en cada rampa, y premios mayores al terminar los retos (vuelta al circuito, carrera, taxi, oleadas, reto del día y jefe).
+
+En **Garaje → Tienda** se gastan en cuatro grupos de artículos. De cada grupo llevas uno puesto; tocar el que llevas lo quita.
+
+| Grupo | Artículos (precio) |
+| --- | --- |
+| Estelas | Fuego (30), Estrellas (45), Arcoíris (60) |
+| Ruedas | Rosas (25), Neón (40), Oro (60) |
+| Bocinas | Pato (20), Tren (35), Melodía (50) |
+| Adornos del techo | Estrella (25), Rayo (35), Corona (50) |
+
+Hay **seis llaves y seis cofres** escondidos dentro de las manzanas, lejos de la calzada. Solo se cogen **a pie**. Cada llave abre cualquier cofre, que da 40 monedas; el último da 140. Un haz de luz los señala de cerca y el mapa grande muestra los que faltan.
+
+## Isla Nevada
+
+Con **12 estrellas** se abre el ferry: **Mapa → A Isla Nevada**. Es la misma ciudad en invierno, con el mar helado y nieve cayendo, y con su propia búsqueda:
+
+- **24 estrellas nuevas** en sitios distintos. Cada isla guarda las suyas.
+- En la nieve el coche **frena más tarde y gira con más calma**.
+- Los monstruos corren un 20 % más y la mitad son de los nuevos (veloces, voladores y gordos).
+- Los retos, las rampas, la tienda y los cofres son comunes a las dos islas. Se vuelve con **Mapa → A Isla Turbo**.
 
 ## Trajes y vehículos
 

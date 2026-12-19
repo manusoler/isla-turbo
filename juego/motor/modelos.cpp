@@ -4,7 +4,9 @@ namespace isla {
 constexpr Color tire = 0x20243a, black = 0x192139, shade = 0x303f54, steel = 0xc6deeb, glass = 0x295174,
                 cream = 0xfff9df, brilliant = 0xfaffff;
 
-static void wheel(Mesh& m, int side, float r, float spin, bool simple) {
+static void wheel(Mesh& m, int side, float r, float spin, bool simple, int rims = 0) {
+    const Color rim = rims == 1 ? 0xff7fc0 : rims == 2 ? 0x3dffd0 : rims == 3 ? 0xffc21a : 0xe7f7ff;
+    const Material rimMat = rims == 2 ? Luz : rims == 3 ? Oro : Cromo;
     auto keep = m.pose;
     m.pose = keep.yaw(-side * PI * .5f).roll(-spin);
     auto disc = [&](float a, float b, float ra, float rb, Color c, int n = 14, Material mat = Mate) {
@@ -18,12 +20,12 @@ static void wheel(Mesh& m, int side, float r, float spin, bool simple) {
         disc(-.175f, .13f, .985f, 1, tire, 18, Goma);
         disc(.13f, .18f, 1, .91f, 0x292d3b, 18, Goma);
         disc(.18f, .186f, .68f, .65f, 0x12162b, 18);
-        disc(.186f, .192f, .617f, .617f, steel, 18, Cromo);
+        disc(.186f, .192f, .617f, .617f, rims ? rim : steel, 18, rims ? rimMat : Cromo);
         disc(.192f, .198f, .518f, .518f, 0x17243b, 18);
         auto p = m.pose;
         for (int i = 0; i < 5; i++) {
             m.pose = p.roll(i * TAU / 5);
-            m.box({0, r * .342f, .206f}, {r * .187f, r * .46f, .022f}, 0xe7f7ff, Cromo);
+            m.box({0, r * .342f, .206f}, {r * (rims ? .25f : .187f), r * .46f, .022f}, rim, rimMat);
         }
         m.pose = p;
         disc(.198f, .22f, .254f, .216f, shade, 10);
@@ -161,7 +163,7 @@ void vehicle(Mesh& m, CarModel car) {
         for (int end : {-1, 1}) {
             float z = end * 1.348f;
             m.pose = keep.moved({side * .987f, r, z}).yaw(end < 0 ? car.steer : 0);
-            wheel(m, side, r, car.wheel * side, car.simple);
+            wheel(m, side, r, car.wheel * side, car.simple, car.rims);
         }
     m.pose = keep;
     m.roundBox({0, .687f, back}, {1.783f, .332f, .115f}, .052f, black);

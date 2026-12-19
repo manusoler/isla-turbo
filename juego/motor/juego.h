@@ -5,7 +5,7 @@
 #include "extras.h"
 
 namespace isla {
-enum class Mode { Home, Play, Garage, Pause, Map, Finish, Games, Result };
+enum class Mode { Home, Play, Garage, Pause, Map, Finish, Games, Result, Shop };
 enum class Act {
     None,
     Play,
@@ -61,6 +61,10 @@ enum class Act {
     Race,
     Taxi,
     Boss,
+    Shop,
+    Ferry,
+    Item0,
+    ItemLast = Item0 + itemCount - 1,
     Portrait0,
     PortraitLast = Portrait0 + outfitCount - 1
 };
@@ -74,6 +78,9 @@ enum class Effect : uint8_t {
     Finish,
     Bump,
     Horn,
+    Horn1,
+    Horn2,
+    Horn3,
     Door,
     Step,
     Gate,
@@ -192,6 +199,18 @@ struct Game {
     float lift = 0, tilt = 0, lastAlong = 0;
     int lastRamp = -1;
     int jumps() const { return __builtin_popcount(save.more.jumps & ((1 << rampCount) - 1)); }
+    // Versión 2.4: monedas, tienda, cofres con llave e Isla Nevada.
+    float coinPop = 0;
+    bool landChanged = false;
+    array<V, chestCount> keySpots{}, chestSpots{};
+    void earn(int coins);
+    void buy(int item);
+    void hide();
+    void treasure();
+    void travel();
+    void reloadGraphics(Render& r);
+    bool ferryOpen() const { return save.quest.peak >= ferryStars || save.more.island || save.more.stars2; }
+    bool snowy() const { return save.more.island == 1; }
     void stunt(float dt);
     vector<V> taxiStops;
     bool beacon(V& p) const;

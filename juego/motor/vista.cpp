@@ -41,6 +41,7 @@ uniform sampler2D font;
 uniform sampler2DShadow shadows;
 uniform vec3 eye;
 uniform float time;
+uniform float winter;
 uniform float hasMap;
 uniform float opacity;
 // Centro proyectado del piloto y distancia límite de los objetos de primer plano.
@@ -58,7 +59,7 @@ void main() {
         float d2=dot(st,st);
         if(d2<.84)discard;
     }
-    vec3 haze=vec3(.735,.9,.988);
+    vec3 haze=mix(vec3(.735,.9,.988),vec3(.86,.91,.96),winter);
     float dist=length(pos-eye);
     float t=clamp(dist*.0046,0.,1.);
     float fog=t*(.17+.678*t);
@@ -82,6 +83,7 @@ void main() {
         float foam=clamp(1.-(max(abs(a.x),abs(a.y))-180.)*.091,0.,1.);
         c=mix(vec3(.067,.553,.821),vec3(.141,.842,.862),.18+.75*foam+b*.255);
         c+=.39*smoothstep(.555,.721,b)+.32*smoothstep(.93,1.,foam+.15*b);
+        c=mix(c,vec3(.74,.88,.95)+.1*smoothstep(.3,.7,b),winter*.85);
     }else if(kind==10){
         c=mix(vec3(.737,.901,1.),c,smoothstep(-.86,.47,N.y));
     }else if(kind!=1 && kind!=6){
@@ -165,10 +167,12 @@ static const char* const skyFrag = R"(#version 300 es
 precision highp float;
 in vec3 ray;
 out vec4 outColor;
+uniform float winter;
 void main(){
     vec3 d=normalize(ray);
     vec3 sky=mix(vec3(.817,.95,1.),vec3(.09,.676,1.),smoothstep(-.12,.484,d.y));
     sky=mix(sky,vec3(.087,.442,.958),smoothstep(.32,1.,d.y));
+    sky=mix(sky,mix(vec3(.9,.93,.97),vec3(.56,.68,.86),smoothstep(-.1,.9,d.y)),winter*.85);
     float a=dot(d,normalize(vec3(-.45,.53,.55)));
     sky+=vec3(1.,.844,.535)*(.224*pow(max(a,0.),16.)+smoothstep(.9957,.997,a));
     outColor=vec4(sky,1.);
@@ -318,6 +322,25 @@ void Render::lightMap() {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDeleteFramebuffers(1, &fb);
 }
+// Al viajar de isla se vuelve a subir el paisaje, que conserva el mismo número de piezas.
+void Render::reload(Island& land) {
+    for (size_t i = 0; i < land.scenes.size(); i++) {
+        auto& s = land.scenes[i];
+        if (i >= parts.size())
+            parts.push_back({});
+        parts[i].center = s.center;
+        parts[i].radius = s.extent;
+        parts[i].covers = std::move(s.mesh.covers);
+        parts[i].data.bind(s.mesh);
+        s.mesh.free();
+    }
+    winter = land.theme;
+    if (map)
+        glDeleteTextures(1, &map);
+    map = 0;
+    lightMap();
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
 bool Render::init(Island& land) {
     // Esta función se ejecuta una vez por contexto EGL.
     *this = Render();
@@ -343,6 +366,7 @@ bool Render::init(Island& land) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glGenerateMipmap(GL_TEXTURE_2D);
+    winter = land.theme;
     for (auto& s : land.scenes) {
         parts.push_back({{}, s.center, s.extent, std::move(s.mesh.covers)});
         parts.back().data.bind(s.mesh);
@@ -436,6 +460,7 @@ void Render::frame(Camera cam, Screen s, const Mesh& m, const Mesh& shadows, con
     uniform3(sky, "forward", f);
     uniform3(sky, "side", r * (cam.aspect * cam.tangent()));
     uniform3(sky, "up", up * cam.tangent());
+    glUniform1f(glGetUniformLocation(sky, "winter"), winter);
     glBindVertexArray(0);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glUseProgram(world);
@@ -446,6 +471,7 @@ void Render::frame(Camera cam, Screen s, const Mesh& m, const Mesh& shadows, con
     Mat vp = projection * Mat::view(cam.p, f);
     glUniformMatrix4fv(glGetUniformLocation(world, "vp"), 1, GL_FALSE, vp.v);
     uniform3(world, "eye", cam.p);
+    glUniform1f(glGetUniformLocation(world, "winter"), winter);
     glUniform1f(glGetUniformLocation(world, "time"), time);
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, map);

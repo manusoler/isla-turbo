@@ -48,6 +48,20 @@ void Mixer::synth() {
     tone(Effect::Horn, 0, .147f, 493, 494, .179f, 0, .37f);
     tone(Effect::Horn, .167f, .245f, 390, 394, .185f, 0, .389f);
     tone(Effect::Horn, .167f, .246f, 492, 496, .189f, 0, .45f);
+    // Bocinas de la tienda: pato, tren y melodía.
+    tone(Effect::Horn1, 0, .11f, 760, 420, .2f, .12f, 1.2f);
+    tone(Effect::Horn1, 0, .11f, 1130, 640, .1f, .1f, 1.2f);
+    tone(Effect::Horn1, .16f, .15f, 720, 360, .21f, .12f, 1.4f);
+    tone(Effect::Horn1, .16f, .15f, 1080, 560, .1f, .1f, 1.4f);
+    for (float f : {311.f, 370.f, 466.f}) {
+        tone(Effect::Horn2, 0, .16f, f, f + 2, .13f, 0, .3f);
+        tone(Effect::Horn2, .2f, .42f, f, f + 3, .14f, 0, .5f);
+    }
+    {
+        const float notes[] = {523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f};
+        for (int i = 0; i < 6; i++)
+            tone(Effect::Horn3, i * .1f, i == 5 ? .26f : .095f, notes[i], notes[i], .17f, 0, .6f);
+    }
     tone(Effect::Bump, 0, .213f, 168, 45, .573f, .358f, 3.8f);
     tone(Effect::Bump, .013f, .151f, 581, 134, .219f, .639f, 3.1f);
     tone(Effect::Bump, .069f, .242f, 275, 152, .168f, 0, 2.4f);

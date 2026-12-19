@@ -184,7 +184,7 @@ void Game::spawn(Enemy& e, bool initial) {
         // Con la primera ronda superada, tres de cada diez son variantes de su color.
         e.kind = Enemy::Normal;
         e.lift = 0;
-        if (save.quest.rounds() > 0 && hunt.rng.pick(10) < 3)
+        if (save.quest.rounds() > 0 && hunt.rng.pick(10) < (snowy() ? 5 : 3))
             e.kind = e.type == 0 ? Enemy::Runner : e.type == 1 ? Enemy::Flyer : Enemy::Big;
         e.hp = e.full = e.kind == Enemy::Big ? 3 : e.life();
         e.respawn = e.retreat = e.blink = 0;
@@ -323,6 +323,7 @@ void Game::defeat(Enemy& e) {
         }
     }
     particles(center, 16, false, monsterColor[e.type]);
+    earn(e.kind == Enemy::Big ? 2 : 1);
     particles(center, 9, false);
     hunt.streak = hunt.streakTime > 0 ? hunt.streak + 1 : 1;
     hunt.streakTime = 2.7f;
@@ -593,7 +594,7 @@ void Game::updateHunt(float dt) {
     }
     const bool waves = arena();
     // Cada ronda superada acelera un poco a los monstruos del paseo libre.
-    const float hurry = 1 + .1f * std::min(q.rounds(), 6);
+    const float hurry = (1 + .1f * std::min(q.rounds(), 6)) * (snowy() ? 1.2f : 1.f);
     if (h.shields < 3 && h.regen <= 0 && !waves) {
         h.shields++;
         h.regen = 2.1f;
