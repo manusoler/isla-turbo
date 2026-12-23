@@ -2,6 +2,7 @@
 
 Guía para agentes que trabajan en **Isla Turbo**, un juego de coches y aventuras 3D para Android escrito en C++17 + OpenGL ES 3.0, con una actividad Java mínima. Sin dependencias de red, sin Gradle, sin bibliotecas de terceros.
 
+- Portada del repositorio (presentación, capturas, controles y descarga): `README.md`. No cita el número de versión; enlaza a la última publicación.
 - Documentación para jugadores: `LEEME.md`.
 - Documentación técnica detallada (compilación, pruebas, organización del código, formato de guardado): `juego/README.md`. Léela antes de tocar el motor.
 
