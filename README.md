@@ -179,6 +179,8 @@ juego/tools/validar.sh
 
 El motor compila también en Linux, y las pruebas juegan partidas completas mediante toques simulados, comprueban que las estrellas y los cofres son alcanzables y verifican que las partidas guardadas por versiones anteriores siguen cargando. Los requisitos, el resto de las pruebas, la organización del código y el formato de guardado están en [juego/README.md](juego/README.md).
 
-## Créditos
+## Licencia y créditos
+
+Isla Turbo se distribuye bajo la licencia **MIT**: consulta [LICENSE](LICENSE).
 
 Los rótulos usan la tipografía [Inter Display](https://rsms.me/inter/), de The Inter Project Authors, bajo la [SIL Open Font License 1.1](juego/datos/OFL.txt).
