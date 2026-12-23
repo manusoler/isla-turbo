@@ -31,6 +31,8 @@ tasks=()
 for spec in arm64-v8a:aarch64-linux-android armeabi-v7a:armv7a-linux-androideabi x86_64:x86_64-linux-android x86:i686-linux-android; do
     build_native "${spec%:*}" "${spec#*:}" &
     tasks+=("$!")
+    # ISLA_SERIE=1 compila las arquitecturas de una en una (máquinas con poca memoria).
+    if [[ -n "${ISLA_SERIE:-}" ]]; then wait "$!" || exit 1; fi
 done
 "$BT/aapt2" compile --dir "$RES" -o "$A/resources.zip"
 "$BT/aapt2" link -I "$JAR" --manifest juego/android/AndroidManifest.xml --min-sdk-version 23 --target-sdk-version 35 -o "$A/resources.apk" "$A/resources.zip"

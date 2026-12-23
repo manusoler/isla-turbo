@@ -1,0 +1,36 @@
+# Ensayo de la publicación: los mismos pasos (pruebas, compilación y validación) con una
+# clave desechable y sin publicar nada. Se lanza a mano o al cambiar la propia cadena.
+name: Ensayo de publicación
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.forgejo/workflows/**'
+      - 'juego/tools/publicar.sh'
+      - 'juego/tools/compilar.sh'
+      - 'juego/tools/validar.sh'
+      - 'juego/tools/host.sh'
+      - 'juego/tools/env.sh'
+
+jobs:
+  apk:
+    runs-on: android
+    timeout-minutes: 30
+    steps:
+      - name: Obtener el código
+        # Por la red interna del servidor, con todo el historial y las etiquetas
+        # (hacen falta para la lista de cambios).
+        run: |
+          git init -q .
+          git remote add origin "http://ci:${{ github.token }}@forgejo:3000/${GITHUB_REPOSITORY}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git checkout -q "$GITHUB_SHA"
+          git remote set-url origin "http://forgejo:3000/${GITHUB_REPOSITORY}.git"
+          git log -1 --oneline
+
+      - name: Probar, compilar y validar
+        env:
+          ISLA_SERIE: "1"
+        run: juego/tools/publicar.sh ensayo

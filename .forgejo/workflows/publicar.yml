@@ -1,0 +1,34 @@
+# Al subir una etiqueta vX.Y.Z: prueba, compila, firma y publica la versión con su APK
+# y la lista de cambios (juego/tools/publicar.sh).
+name: Publicar versión
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  apk:
+    runs-on: android
+    timeout-minutes: 30
+    steps:
+      - name: Obtener el código
+        # Por la red interna del servidor, con todo el historial y las etiquetas
+        # (hacen falta para la lista de cambios).
+        run: |
+          git init -q .
+          git remote add origin "http://ci:${{ github.token }}@forgejo:3000/${GITHUB_REPOSITORY}.git"
+          git fetch -q --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          git checkout -q "$GITHUB_SHA"
+          git remote set-url origin "http://forgejo:3000/${GITHUB_REPOSITORY}.git"
+          git log -1 --oneline
+
+      - name: Probar, compilar y publicar
+        env:
+          ISLA_SERIE: "1"
+          ISLA_FIRMA_P12: ${{ secrets.ISLA_FIRMA_P12 }}
+          ISLA_FIRMA_CLAVE: ${{ secrets.ISLA_FIRMA_CLAVE }}
+          FORJA_API: http://forgejo:3000/api/v1
+          FORJA_TOKEN: ${{ github.token }}
+          ESPEJO_GITHUB_REPO: ${{ vars.ESPEJO_GITHUB_REPO }}
+          ESPEJO_GITHUB_TOKEN: ${{ secrets.ESPEJO_GITHUB_TOKEN }}
+        run: juego/tools/publicar.sh "${GITHUB_REF#refs/tags/}"

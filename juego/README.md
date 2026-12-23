@@ -21,6 +21,22 @@ El paquete es `es.islaturbo.juego`. La versión 2.4.0 tiene código 9, nivel mí
 
 La primera compilación crea una clave local en el directorio privado `.firma/` de la carpeta principal. Para publicar una actualización, conserva esa carpeta en privado, compila con la misma clave e incrementa `android:versionCode` en `android/AndroidManifest.xml`. Puedes usar `ISLA_FIRMA` para indicar otra ubicación de la clave. Distribuye solo el APK. Al perder la clave no podrás actualizar las instalaciones anteriores con el mismo identificador.
 
+### Publicación automática
+
+Al subir una etiqueta `vX.Y.Z`, Forgejo Actions ejecuta [`.forgejo/workflows/publicar.yml`](../.forgejo/workflows/publicar.yml), que llama a `juego/tools/publicar.sh`. El script comprueba que la etiqueta coincide con `android:versionName`, ejecuta `prueba`, compila, valida el APK, comprueba que la huella del certificado es la de [`tools/firma.sha256`](tools/firma.sha256) y crea la versión en la forja con `IslaTurbo.apk` y la lista de cambios. La lista sale de los mensajes de commit desde la etiqueta anterior: los commits «Isla Turbo X.Y.Z: …» aparecen con sus viñetas y el resto, como «Otros cambios».
+
+```bash
+# Con la versión ya incrementada en el manifiesto, LEEME.md y este documento, y el commit hecho:
+git tag v2.4.1
+git push origin main v2.4.1
+```
+
+- El job corre en el runner con la etiqueta `android`, cuya imagen se construye con [`tools/ci/Dockerfile`](tools/ci/Dockerfile) (JDK 21, SDK 35, Build Tools 35.0.0, NDK r30, G++ y Mesa). `ISLA_SERIE=1` hace que `compilar.sh` y `host.sh` compilen de uno en uno, para máquinas con poca memoria.
+- La clave de firma solo está en la forja, como secretos del repositorio: `ISLA_FIRMA_P12` (`isla.p12` en base64) e `ISLA_FIRMA_CLAVE` (el contenido de `clave`). Sin ellos el script no publica: nunca firma una versión con una clave nueva.
+- Si existen la variable `ESPEJO_GITHUB_REPO` (`usuario/repositorio`) y el secreto `ESPEJO_GITHUB_TOKEN` (permiso de escritura sobre el contenido de ese repositorio), la misma versión se repite en GitHub con el mismo APK. GitHub no compila ni firma nada; el commit de la etiqueta tiene que haber llegado antes al espejo.
+- [`.forgejo/workflows/ensayo.yml`](../.forgejo/workflows/ensayo.yml) hace un ensayo: los mismos pasos con una clave desechable y sin publicar. Se lanza a mano desde la pestaña Actions y también solo, al cambiar los workflows o los scripts de compilación. En local, `juego/tools/publicar.sh ensayo` solo funciona en un clon limpio, porque deja en la raíz un APK firmado con otra clave.
+- El script se puede repetir: si la versión ya existe, solo añade el APK que falte.
+
 ## Pruebas en Linux
 
 Usa G++ con C++17, Mesa con EGL y OpenGL ES, los encabezados del NDK, libpng y zlib con sus archivos de desarrollo. Las pruebas gráficas crean una superficie EGL en memoria y pueden ejecutarse sin un escritorio.

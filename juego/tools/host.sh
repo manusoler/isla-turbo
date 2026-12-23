@@ -19,6 +19,8 @@ for file in juego/motor/*.cpp "$test"; do
        [[ -n "$(find juego/motor juego/datos juego/tests -name '*.h' -newer "$obj" -print -quit)" ]]; then
         g++ -std=c++17 -Wall -Wextra -Wpedantic -O2 -g -Ijuego/motor -Ibuild/host/include -Ijuego/tests "${extra[@]}" -c "$file" -o "$obj" &
         tasks+=("$!")
+        # ISLA_SERIE=1 compila los ficheros de uno en uno (máquinas con poca memoria).
+        if [[ -n "${ISLA_SERIE:-}" ]]; then wait "$!" || exit 1; fi
     fi
 done
 failed=0
